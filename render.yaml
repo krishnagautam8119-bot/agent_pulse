@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: agentpulse
+    runtime: python
+    plan: free
+    buildCommand: bash scripts/render-build.sh
+    startCommand: bash scripts/render-start.sh
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: NODE_VERSION
+        value: "22.16.0"
+      - key: AGENTPULSE_PASSWORD
+        generateValue: true
