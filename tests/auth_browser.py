@@ -26,21 +26,34 @@ def run():
         def enc(obj):
             return base64.urlsafe_b64encode(json.dumps(obj).encode()).decode().rstrip('=')
         token=enc({'alg':'HS256'})+'.'+enc({'sub':user['id'],'exp':int(time.time())+3600})+'.YWJj'
+        state=dict(refreshes=0)
         def route(r):
             path=r.request.url
             if '/api/config' in path:
                 return r.fulfill(json=dict(standalone=False,url=origin,key='sb_publishable_mock'))
             if '/api/profile' in path:
+                if state.pop('expire',False):
+                    return r.fulfill(status=401,json={'detail':'expired'})
                 return r.fulfill(json=dict(full_name='Test Person',provider='ollama',dark=False,onboarded=r.request.method=='PATCH'))
             if '/auth/v1/authorize' in path:
                 return r.fulfill(content_type='text/html',body='Mock consent')
             if '/auth/v1/signup' in path:
                 assert r.request.post_data_json['data']['full_name']=='Test Person'
+                if state.pop('duplicate',False):
+                    return r.fulfill(status=422,json=dict(error_code='user_already_exists',message='Already registered'))
                 return r.fulfill(json=user)
             if '/auth/v1/verify' in path:
                 assert r.request.post_data_json['type']=='recovery'
                 assert r.request.post_data_json['token_hash']=='mock-email-hash'
             if '/auth/v1/token' in path or '/auth/v1/verify' in path:
+                if 'grant_type=refresh_token' in path:
+                    state['refreshes']+=1
+                    if state.pop('revoked',False):
+                        return r.fulfill(status=400,json=dict(error_code='refresh_token_not_found',message='Session expired'))
+                if state.pop('limit',False):
+                    return r.fulfill(status=429,json=dict(error_code='over_request_rate_limit',message='rate limited'))
+                if state.pop('invalid',False):
+                    return r.fulfill(status=400,json=dict(error_code='invalid_credentials',message='Invalid login credentials'))
                 return r.fulfill(json=dict(access_token=token,refresh_token='test',expires_in=3600,token_type='bearer',user=user))
             if '/auth/v1/logout' in path or '/auth/v1/recover' in path:
                 return r.fulfill(json={})
@@ -54,7 +67,7 @@ def run():
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), page.url
         def click(text):
             page.get_by_text(text,exact=True).first.click()
-        for width in (375,1440):
+        for width in (375,390,768,1024,1920,1440):
             page.set_viewport_size({'width':width,'height':850})
             page.goto(origin)
             page.get_by_text('Sign In',exact=True).wait_for()
@@ -62,6 +75,20 @@ def run():
             click('Get Started')
             page.get_by_label('Full name').wait_for()
             fits()
+        click('Create account')
+        assert page.locator('form:invalid').count()==1
+        page.fill('[name=name]','Test Person')
+        page.fill('[name=email]',user['email'])
+        page.fill('[name=password]','test-only-value')
+        click('Create account')
+        page.get_by_text('Open the verification',exact=False).wait_for()
+        page.goto(origin+'/auth/callback?code=mock-verification')
+        click('Skip')
+        page.get_by_label('Profile menu').click()
+        click('Sign out')
+        page.get_by_text('Sign In',exact=True).wait_for()
+        click('Get Started')
+        state['duplicate']=True
         page.fill('[name=name]','Test Person')
         page.fill('[name=email]',user['email'])
         page.fill('[name=password]','test-only-value')
@@ -102,6 +129,11 @@ def run():
         page.get_by_text('This link expired',exact=False).wait_for()
         assert page.url==origin+'/auth/reset'
         page.goto(origin+'/signin')
+        # Recovery from a completely separate browser storage partition.
+        page=browser.new_page()
+        page.set_default_timeout(5000)
+        page.route('**/*',route)
+        page.on('pageerror',lambda e: errors.append(str(e)))
         page.goto(origin+'/auth/reset#token_hash=mock-email-hash&type=recovery')
         page.get_by_text('Choose a new password').wait_for()
         assert page.url==origin+'/auth/reset'
@@ -112,6 +144,24 @@ def run():
         click('Sign out')
         page.get_by_text('Sign In',exact=True).wait_for()
         page.goto(origin+'/console#overview')
+        page.fill('[name=email]',user['email'])
+        page.fill('[name=password]','test-only-value')
+        state['invalid']=True
+        click('Sign in')
+        page.get_by_text('Invalid login credentials',exact=False).wait_for()
+        state['limit']=True
+        click('Sign in')
+        page.get_by_text('Too many requests',exact=False).wait_for()
+        click('Sign in')
+        click('Skip')
+        state['expire']=True
+        page.reload()
+        click('Skip')
+        assert state['refreshes']==1
+        state.update(expire=True,revoked=True)
+        page.reload()
+        page.get_by_text('Sign In',exact=True).wait_for()
+        page.goto(origin+'/console')
         page.fill('[name=email]',user['email'])
         page.fill('[name=password]','test-only-value')
         click('Sign in')
@@ -132,6 +182,17 @@ def run():
         page.goto(origin+'/console')
         click('Try Interactive Demo ↗')
         page.get_by_text('Exit showcase',exact=True).wait_for()
+        click('Exit showcase')
+        assert page.locator('[aria-label="Environment"] option').count()==1
+        page.get_by_label('Demo scenario').select_option('success')
+        click('Launch Workflow')
+        click('Inject Failure')
+        page.get_by_role('button',name='Retry',exact=True).wait_for(timeout=9000)
+        click('Retry')
+        page.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Launch Workflow'&&!b.disabled)",timeout=12000)
+        page.get_by_role('button',name='Reset demo',exact=True).click()
+        page.locator('.reset-dialog .primary').click()
+        page.wait_for_url('**#overview')
         assert not errors,errors
         print('Mock registration, recovery email, login, onboarding, logout, deep link, guest and responsive checks passed')
         browser.close()

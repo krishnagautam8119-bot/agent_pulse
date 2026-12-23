@@ -50,13 +50,13 @@ export function Landing({dark,toggle,demo}:{dark:boolean;toggle:()=>void;demo:()
         {[
           ['01','Observe every handoff','See which agent is working, what it received and how much time and token usage each step reported.'],
           ['02','Investigate the break','Open the failed span from an incident. Read the recorded error alongside its dependencies, inputs and output.'],
-          ['03','Resume from the failure','Selectively retry the failed step. Earlier successful outputs come from SQLite, with a link to each source trace.'],
+          ['03','Resume from the failure','Selectively retry the failed step. Earlier successful outputs come from your workspace, with a link to each source trace.'],
           ['04','Check the recovery','Recovery Intelligence separates attempt duration, operator wait and output completeness. Compare against a matching recorded full run when one exists.']
         ].map(([n,h,p])=><div key={n}><small>{n}</small><h3>{h}</h3><p>{p}</p></div>)}
       </section>
       <section id="developers" className="developer">
         <div><div className="eyebrow">For developers</div><h2>Run on your machine.</h2>
-          <p>Six roles share a single local Qwen model through Ollama. FastAPI commits spans to SQLite and delivers live events to React over WebSocket.</p>
+          <p>Six roles share a single local Qwen model through Ollama. FastAPI saves spans in your workspace and delivers live events to React over WebSocket.</p>
           <p>Already have agents? Send external telemetry through the Python SDK and inspect the traces in their own environment.</p>
           <a href="/console#integrations" className="link">View integrations →</a>
         </div>

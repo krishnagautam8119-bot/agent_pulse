@@ -138,13 +138,6 @@ async def lifespan(app):
 
 app = FastAPI(title="AgentPulse", version="6.0", lifespan=lifespan)
 
-if os.getenv("AGENTPULSE_HOSTED") == "1" or os.getenv("RENDER") == "true":
-    hostname = os.environ["RENDER_EXTERNAL_HOSTNAME"]
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[hostname])
-else:
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
-
-
 def same_origin(headers):
     origin = headers.get("origin")
     return not origin or origin in ("http://"+headers["host"], "https://"+headers["host"])
@@ -180,6 +173,15 @@ async def protect_local_actions(request, call_next):
     if request.url.path.startswith("/api/") or request.url.path == "/":
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# Starlette runs the most recently registered middleware first. Reject invalid
+# hosts before doing auth or provisioning any workspace.
+if os.getenv("AGENTPULSE_HOSTED") == "1" or os.getenv("RENDER") == "true":
+    hostname = os.environ["RENDER_EXTERNAL_HOSTNAME"]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[hostname])
+else:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
 
 @app.get("/api/health")

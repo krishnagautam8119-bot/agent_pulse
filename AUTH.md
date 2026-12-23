@@ -86,8 +86,12 @@ npm --prefix frontend run build
 .venv/bin/python -m tests.showcase
 .venv/bin/python -m pip install playwright
 PYTHONPATH=. .venv/bin/python tests/auth_browser.py
+PYTHONPATH=. .venv/bin/python tests/exports_browser.py
+PYTHONPATH=. .venv/bin/python tests/render_smoke.py
+# Only with AP_TEST_SOCKET set to the disposable PostgreSQL fixture below
+PYTHONPATH=. .venv/bin/python tests/workspace_browser.py
 ```
 
-The browser test requires Chrome and mocks Auth and profile responses. The PostgreSQL tests skip unless AP_TEST_SOCKET points to a disposable local Unix socket on port 54985 with a postgres database, local test access for postgres and agentpulse_api, mock auth.users(id uuid primary key), anon and authenticated roles and the migration applied. Never point tests at production.
+The Playwright tests require Chrome. auth_browser mocks Auth and profile responses. workspace_browser mocks identity and Ollama, uses real local FastAPI and PostgreSQL and saves screenshots to .runtime/qa. Only use a disposable fixture. Synthetic users and rows remain in it after testing. The offline export test uses generated local API fixtures. The PostgreSQL tests skip unless AP_TEST_SOCKET points to a disposable local Unix socket on port 54985 with a postgres database, local test access for postgres and agentpulse_api, mock auth.users(id uuid primary key), anon and authenticated roles and the migration applied. Never point tests at production.
 
 Before rollout, test a **real staging** signup, inbox confirmation, Google consent, recovery link, password change, refresh, logout and deep link. Open two independent browser profiles and compare empty dashboards. Send synthetic telemetry as one account, then check the second cannot read the trace, download its export, retry it or see its live events. Verify unapproved launches are denied. Test approved execution only with permission and a spending cap.

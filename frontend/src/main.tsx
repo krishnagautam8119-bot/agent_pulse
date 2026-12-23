@@ -26,7 +26,8 @@ function getLocation() {
   try {return {key:page,id:decodeURIComponent(id)}}
   catch {return {key:page,id:''}}
 }
-function App({person}:{person?:Profile}){
+function App({person:initial}:{person?:Profile}){
+  const [person,setPerson]=useState(initial)
   const [route,setRoute]=useState(getLocation)
   const [dark,setDark]=useState(()=>localStorage.getItem(themeKey())==='dark')
   function toggle(){
@@ -125,7 +126,7 @@ function App({person}:{person?:Profile}){
         setHealth(h)
         const next=h.preview
         if(next)setPreview(p=>p?.trace_id===next.trace_id&&p.agent_id===next.agent_id&&p.text.length>next.text.length?p:next)
-      },()=>{if(!controller.signal.aborted)setHealth(undefined)})
+      },e=>{if(!controller.signal.aborted)setHealth({model:'Ollama',status:'unavailable',message:e.message})})
     }
     check()
     const timer=setInterval(check,6000)
@@ -242,7 +243,7 @@ function App({person}:{person?:Profile}){
         <div className="top-actions">
           <button className="search-button control" aria-label="Global search and command palette" onClick={()=>{setQuery('');setDialog('search')}}><Icon name="search" size={16}/><span>Search workspace</span><kbd>⌘ K</kbd></button>
           <label className="control environment"><Icon name="layers" size={15}/><select aria-label="Environment" value={env} onChange={e=>switchEnv(e.target.value as Environment)}><option value="demo">Simulation</option>{!guest&&<><option value="local">Local AI</option><option value="external">External telemetry</option></>}</select><Icon name="chevron" size={12}/></label>
-          {person&&<Account person={person} toggle={toggle} start={action=>{
+          {person&&<Account person={person} onSave={setPerson} toggle={toggle} start={action=>{
             if(action==='Explore simulation')switchEnv('demo','network')
             if(action==='Configure providers')switchEnv('external','integrations')
             if(action==='Create first workflow'){switchEnv('demo','workflows');setNotice('Choose a scenario and launch your first simulation.')}
@@ -259,7 +260,7 @@ function App({person}:{person?:Profile}){
         {local&&(show||busy||['workflows','network'].includes(route.key))&&<div className="demo-strip">
           <div className="demo-info"><span className="demo-icon"><Icon name="terminal"/></span><div>
             <strong>{health?.model||'Ollama'} · {busy?'Executing':health?title(health.status):'Checking connection'}</strong>
-            <small>{health?.status==='missing_model'?'Install the configured model with ollama pull':health&&health.status!=='ready'?'Check the local Ollama service on port 11434':'Local inference · No external API charges'}</small>
+            <small>{health?.message || (health?.status==='missing_model'?'Install the configured model with ollama pull':health&&health.status!=='ready'?'Check the local Ollama service on port 11434':'Local inference · No external API charges')}</small>
           </div></div>
           {!active&&show&&<button className="control guide" disabled={pending||health?.status!=='ready'} onClick={()=>void create(guidedTask,crypto.randomUUID(),{agent:'coding',kind:'execution'})}><Icon name="bolt"/>Guided demo · fail Coding</button>}
           {active&&<div className="demo-actions">

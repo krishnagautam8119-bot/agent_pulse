@@ -9,7 +9,7 @@ window.fetch=async (url,opts={})=>{
     check(q.minutes===10080&&q.environment==='local'&&!q.trace_id&&q.question==='What did selective recovery avoid?','Copilot scope')
     url+='/'+Number(q.use_model)
   }
-  let result=data[url]
+  let result=url==='/api/config'?{standalone:true}:data[url]
   if(legacy&&url.startsWith('/api/copilot'))result={...result,answer:'Insufficient evidence. Select a related workflow.',recovery:undefined}
   if(legacy&&url.startsWith('/api/recovery')){
     result=structuredClone(result)

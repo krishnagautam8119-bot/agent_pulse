@@ -62,3 +62,14 @@ class ProviderTests(unittest.TestCase):
             del os.environ[key]
             self.assertIn(key,self.client.get(f"/api/{slug}/health").json()["status"])
             self.assertEqual(self.client.post(f"/api/{slug}/launch",json={"task":"hi"}).status_code,503)
+
+    def test_timeout_and_offline(self):
+        for slug in PROVIDERS:
+            for exc,detail in [(httpx.ReadTimeout('internal'), 'timed out'),
+                               (httpx.ConnectError('internal'), 'Could not reach')]:
+                with patch.object(httpx.AsyncClient,'post',side_effect=exc):
+                    res=self.client.post('/api/'+slug+'/launch',json={'task':'test'})
+                self.assertEqual(res.status_code,502)
+                self.assertIn(detail,res.json()['detail'])
+                self.assertNotIn('internal',res.text)
+            self.assertFalse(self.client.get('/api/'+slug+'/health').json()['busy'])

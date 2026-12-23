@@ -68,7 +68,7 @@ def fixtures():
 if __name__ == '__main__':
     assets = Path('frontend/dist/assets')
     css = next(assets.glob('*.css')).read_text()
-    js = next(assets.glob('*.js')).read_text()
+    js = next(assets.glob('index-*.js')).read_text()
     checks = Path('tests/browser.js').read_text()
     data = json.dumps(fixtures()).replace('<', r'\u003c')
     with tempfile.NamedTemporaryFile('w', suffix='.html', delete=False) as page:

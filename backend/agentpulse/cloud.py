@@ -11,6 +11,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException
+from psycopg import OperationalError, InterfaceError
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -65,7 +66,10 @@ def row_factory(cursor):
 
 @lru_cache(maxsize=1)
 def pool():
-    return ConnectionPool(os.environ["AGENTPULSE_DATABASE_URL"], min_size=0, max_size=4, open=True,
+    dsn = os.getenv("AGENTPULSE_DATABASE_URL")
+    if not dsn:
+        raise HTTPException(503, "Workspace storage is not configured.")
+    return ConnectionPool(dsn, min_size=0, max_size=4, open=True,
                           timeout=8, kwargs=dict(prepare_threshold=None, row_factory=row_factory))
 
 
@@ -92,12 +96,15 @@ class Postgres:
 
 @contextmanager
 def database(uid):
-    with pool().connection() as conn:
-        conn.execute("set local search_path = agentpulse, pg_catalog")
-        conn.execute("select set_config('agentpulse.uid', %s, true)", (uid,))
-        if conn.execute("select current_user").fetchone()[0] != "agentpulse_api":
-            raise HTTPException(503, "Use the restricted database role.")
-        yield Postgres(conn)
+    try:
+        with pool().connection() as conn:
+            conn.execute("set local search_path = agentpulse, pg_catalog")
+            conn.execute("select set_config('agentpulse.uid', %s, true)", (uid,))
+            if conn.execute("select current_user").fetchone()[0] != "agentpulse_api":
+                raise HTTPException(503, "Use the restricted database role.")
+            yield Postgres(conn)
+    except (OperationalError, InterfaceError):
+        raise HTTPException(503, "Workspace storage unavailable. Try again shortly.") from None
 
 
 def authorize(provider, charge=True):

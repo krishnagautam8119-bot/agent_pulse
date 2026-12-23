@@ -63,16 +63,19 @@ class Tenants(unittest.TestCase):
         assert host.startswith('/') and ' ' not in host
         a,b=str(uuid4()),str(uuid4())
         self.other=b
+        self.ids={'a':a,'b':b,'c':str(uuid4())}
         admin=self.enterContext(psycopg.connect(host=host,port=54985,dbname='postgres',user='postgres',autocommit=True))
         admin.execute('insert into auth.users values (%s),(%s)',(a,b))
-        self.addCleanup(admin.execute,'delete from auth.users where id in (%s,%s)',(a,b))
+        admin.execute('insert into auth.users values (%s)',(self.ids['c'],))
         self.enterContext(patch.dict(os.environ,AGENTPULSE_STANDALONE='0',
             AGENTPULSE_DATABASE_URL=f'host={host} port=54985 dbname=postgres user=agentpulse_api',
             AGENTPULSE_ALLOWED_USERS=a, AGENTPULSE_DAILY_LIMIT='1'))
         async def identity(token):
-            return {'a':a,'b':b}[token],time.time()+30,token
+            return self.ids[token],time.time()+30,token
         self.enterContext(patch.object(cloud,'verify',identity))
-        self.c=self.enterContext(TestClient(app))
+        from contextlib import ExitStack
+        self.server=self.enterContext(ExitStack())
+        self.c=self.server.enter_context(TestClient(app))
         self.c.headers['Authorization']='Bearer a'
         self.b={'Authorization':'Bearer b'}
 
@@ -158,3 +161,109 @@ class Tenants(unittest.TestCase):
                 self.assertEqual(c.get(path,headers=self.b).status_code,404)
         self.assertEqual(providers.execute.await_count,4)
         self.assertEqual(codex.execute.await_count,1)
+
+    def test_three_concurrent_workspaces(self):
+        from concurrent.futures import ThreadPoolExecutor
+        def seed(key):
+            h={'Authorization':'Bearer '+key}
+            prefs={'full_name':'Tester '+key,'provider':{'a':'gemini','b':'claude','c':'grok'}[key]}
+            self.assertEqual(self.c.patch('/api/profile',headers=h,json=prefs).status_code,200)
+            event=Client.event(trace_id='trace-'+key,workflow_id='job-'+key,span_id='shared',
+                               agent_id='analytics',event_type='finish',status='success',
+                               duration_ms=123,estimated_cost=.04,metadata={'output':'report-'+key})
+            self.assertEqual(self.c.post('/api/telemetry',headers=h,json=event).status_code,202)
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            list(executor.map(seed,self.ids))
+        guest={'Authorization':'Demo '+'e'*64}
+        self.assertEqual(self.c.post('/api/demo/reset',headers=guest).status_code,200)
+        self.assertEqual(self.c.get('/api/workflows?environment=external',headers=guest).json(),[])
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            sockets={}
+            for k in self.ids:
+                ws=stack.enter_context(self.c.websocket_connect('/ws'))
+                ws.send_text('Bearer '+k)
+                ws.receive_json()
+                sockets[k]=ws
+            for k in self.ids:
+                seed(k)
+                self.assertEqual(sockets[k].receive_json()['trace_id'],'trace-'+k)
+            for k in self.ids:
+                h={'Authorization':'Bearer '+k}
+                p=self.c.get('/api/profile',headers=h).json()
+                self.assertEqual(p['full_name'],'Tester '+k)
+                self.assertEqual(p['provider'],{'a':'gemini','b':'claude','c':'grok'}[k])
+                data=self.c.get('/api/analytics?environment=external',headers=h).json()
+                self.assertEqual([w['id'] for w in data['workflows']],['job-'+k])
+                self.assertEqual(data['recent'][0]['duration_ms'],123)
+                self.assertAlmostEqual(data['recent'][0]['estimated_cost'],.04)
+                for target in self.ids:
+                    result=self.c.get('/api/traces/trace-'+target+'?environment=external',headers=h)
+                    self.assertEqual(result.status_code,200 if k==target else 404)
+
+    def test_role_and_policies(self):
+        import psycopg
+        for k in self.ids:
+            self.c.get('/api/profile',headers={'Authorization':'Bearer '+k})
+        with psycopg.connect(os.environ['AGENTPULSE_DATABASE_URL'],autocommit=True) as conn:
+            self.assertEqual(conn.execute("select rolsuper,rolbypassrls from pg_roles where rolname=current_user").fetchone(),(False,False))
+            self.assertEqual(conn.execute("select count(*) from agentpulse.profiles").fetchone()[0],0)
+            with conn.transaction():
+                conn.execute("select set_config('agentpulse.uid',%s,true)",(self.ids['a'],))
+                self.assertEqual(conn.execute('select full_name from agentpulse.profiles').fetchall(),[('a',)])
+                self.assertEqual(conn.execute("update agentpulse.profiles set dark=true where owner=%s",(self.other,)).rowcount,0)
+                for statement in ("update agentpulse.profiles set owner=%s", "insert into agentpulse.workflows(owner,id) values(%s,'foreign')"):
+                    with self.assertRaises(psycopg.errors.InsufficientPrivilege),conn.transaction():
+                        conn.execute(statement,(self.other,))
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege),conn.transaction():
+                    conn.execute('select id from auth.users')
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege),conn.transaction():
+                    conn.execute('update agentpulse.telemetry set payload=null')
+            self.assertEqual(conn.execute('select count(*) from agentpulse.profiles').fetchone()[0],0)
+
+    def test_outage_sanitized(self):
+        import psycopg
+        with patch.object(cloud,'pool',side_effect=psycopg.OperationalError('private diagnostic')):
+            r=self.c.get('/api/profile')
+            self.assertEqual(r.status_code,503)
+            self.assertNotIn('private diagnostic',r.text)
+        self.assertEqual(self.c.get('/api/profile').status_code,200)
+
+    def test_user_limits(self):
+        os.environ['AGENTPULSE_DAILY_LIMIT']='20'
+        with patch.dict(os.environ,AGENTPULSE_PROVIDERS='claude'):
+            self.assertEqual(self.c.get('/api/gemini/health').status_code,403)
+        for _ in range(4):
+            self.assertEqual(self.c.post('/api/local/retry/absent').status_code,409)
+        self.assertEqual(self.c.post('/api/local/retry/absent').status_code,429)
+
+    def test_lifespan_restart(self):
+        from backend.agentpulse.main import spaces
+        self.c.patch('/api/profile',json={'full_name':'Before restart'})
+        event=Client.event(trace_id='persist',span_id='step',workflow_id='persist',
+                           agent_id='tester',event_type='finish',status='success',
+                           metadata={'output':'retained'})
+        self.assertEqual(self.c.post('/api/telemetry',json=event).status_code,202)
+        self.server.close()
+        self.assertFalse(spaces)
+        with TestClient(app,headers={'Authorization':'Bearer a'}) as restarted:
+            self.assertEqual(restarted.get('/api/profile').json()['full_name'],'Before restart')
+            path='/api/traces/persist?environment=external'
+            self.assertIn('retained',restarted.get(path).json()['spans'][0]['output'])
+            self.assertEqual(restarted.get(path,headers=self.b).status_code,404)
+
+
+class Deployment(unittest.TestCase):
+    def test_render_guard(self):
+        for flag,value in [('AGENTPULSE_HOSTED','1'),('RENDER','true')]:
+            with patch.dict(os.environ,{flag:value,'AGENTPULSE_STANDALONE':'1','SUPABASE_URL':''}):
+                self.assertFalse(cloud.standalone())
+
+    def test_public_config_and_untrusted_input(self):
+        with patch.dict(os.environ,AGENTPULSE_STANDALONE='0',SUPABASE_PUBLISHABLE_KEY='private-placeholder'):
+            with TestClient(app) as client:
+                self.assertEqual(client.get('/api/config').json()['key'],'')
+                self.assertEqual(client.post('/api/local/launch',json={'user_id':'irrelevant'}).status_code,401)
+                self.assertEqual(client.post('/api/demo/launch',headers={'Authorization':'Demo '+'f'*64},
+                                             json={'label':'x'*161}).status_code,422)
+                self.assertEqual(client.get('/api/dashboard?environment=local',headers={'Host':'untrusted.invalid'}).status_code,400)

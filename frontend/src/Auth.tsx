@@ -154,12 +154,13 @@ function Auth({ failure }: { failure: string }) {
                 redirectTo: location.origin + '/auth/reset',
               })
             : await auth.updateUser({ password })
-      if (error) throw error
+      if (error?.status === 429) throw Error('Too many requests. Wait a moment before trying again.')
+      if (error && !(signup && error.code === 'user_already_exists')) throw error
       if (forgot || signup)
         note(
           forgot
             ? 'If your account exists, check your email for a reset link. Open it in this browser.'
-            : 'Open the verification link in this browser to finish creating your account.',
+            : 'Open the verification link in this browser if you receive one. If you already have an account, sign in.',
         )
       if (mode === 'reset' || (login && failure)) location.replace(consoleUrl)
     } catch (e) {
@@ -369,10 +370,12 @@ export function Gate({ children }: { children: (p?: Profile) => ReactNode }) {
 
 export function Account({
   person,
+  onSave,
   toggle,
   start,
 }: {
   person: Profile
+  onSave: (value: Profile) => void
   toggle: () => void
   start: (action: string) => void
 }) {
@@ -389,6 +392,7 @@ export function Account({
     try {
       const next = await profile(change)
       save(next)
+      onSave(next)
       note('Preferences saved.')
       if (action) {
         intro(false)
