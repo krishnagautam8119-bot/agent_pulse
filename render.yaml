@@ -11,5 +11,11 @@ services:
         value: "3.12.10"
       - key: NODE_VERSION
         value: "22.16.0"
-      - key: AGENTPULSE_PASSWORD
-        generateValue: true
+      - key: SUPABASE_URL
+        value: "https://ewcgnifcqwnzkdktcyxr.supabase.co"
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: AGENTPULSE_DATABASE_URL
+        sync: false
+      - key: AGENTPULSE_DAILY_LIMIT
+        value: "20"

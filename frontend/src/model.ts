@@ -1,3 +1,4 @@
+import {requestApi} from './session'
 export type Status = 'cancelled' | 'idle' | 'running' | 'success' | 'failed'
 export type Environment = 'local' | 'demo' | 'external'
 export type Agent = { id: string; name: string; role: string; status: Status; stats?: Group }
@@ -25,7 +26,7 @@ export const time = (value: string) => new Date(value).toLocaleTimeString([], {h
 export const fullTime = (value: string) => new Date(value).toLocaleString()
 export const title = (value: string) => value.replaceAll('_', ' ').replace(/^./, char => char.toUpperCase())
 export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch('/api' + path, {method, signal, ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
+  const res = await requestApi('/api' + path, {method, signal, ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
   if(path.startsWith('/dashboard')&&res.ok&&res.headers.get('X-AgentPulse-Version')!=='6.0')
     window.dispatchEvent(new Event('legacy-server'))
   if (!res.ok) {

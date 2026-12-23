@@ -16,7 +16,7 @@ class ProviderTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         env = {p[1]: "secret-"+slug for slug, p in PROVIDERS.items()}
-        self.enterContext(patch.dict(os.environ, AGENTPULSE_DB=folder.name+"/test.db", **env))
+        self.enterContext(patch.dict(os.environ, AGENTPULSE_STANDALONE="1", SUPABASE_URL="", AGENTPULSE_DB=folder.name+"/test.db", **env))
         self.client = self.enterContext(TestClient(app))
 
     def test_requests_and_usage(self):

@@ -1,3 +1,5 @@
+import {Account,Gate} from './Auth'
+import {guest,standalone,session,authorization,envKey,themeKey,profile,type Profile} from './session'
 import {Brand,ThemeButton,pages,sections} from './navigation'
 import {currentGraph,streamMatches} from './evidence'
 import {AgentList,Workflows,Integrations} from './Workspace'
@@ -20,21 +22,23 @@ import './style.css'
 
 function getLocation() {
   const [key,id='']=location.hash.slice(1).split('/')
-  const page=pages.some(p=>p[0]===key)?key:'home'
+  const page=pages.some(p=>p[0]===key)?key:location.pathname.startsWith('/console')?'overview':'home'
   try {return {key:page,id:decodeURIComponent(id)}}
   catch {return {key:page,id:''}}
 }
-function App(){
+function App({person}:{person?:Profile}){
   const [route,setRoute]=useState(getLocation)
-  const [dark,setDark]=useState(()=>localStorage.getItem('ap-theme')==='dark')
+  const [dark,setDark]=useState(()=>localStorage.getItem(themeKey())==='dark')
   function toggle(){
-    localStorage.setItem('ap-theme',dark?'light':'dark')
+    localStorage.setItem(themeKey(),dark?'light':'dark')
+    if(person)void profile({dark:!dark}).catch(()=>setNotice('Theme saved on this device only.'))
     setDark(!dark)
   }
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
   const [env,setEnv]=useState<Environment>(()=>{
-    const previous=sessionStorage.getItem('agentpulse-env')
-    return previous==='local'||previous==='external'?previous:'demo'
+    if(guest)return 'demo'
+    const previous=sessionStorage.getItem(envKey())
+    return previous==='local'||previous==='external'||previous==='demo'?previous:standalone?'demo':'external'
   })
   const [legacy,warn]=useState(false)
   useEffect(()=>{
@@ -72,7 +76,7 @@ function App(){
     viewHistory('');setTopologyId('');go('network','showcase')
     document.documentElement.requestFullscreen?.().catch(()=>{})
   }
-  const home=route.key==='home'
+  const home=route.key==='home'||location.pathname==='/'
   const local=env==='local'
   const [health,setHealth]=useState<Health>()
   const [preview,setPreview]=useState<Preview>()
@@ -89,7 +93,8 @@ function App(){
   const reload=()=>refresh(n=>n+1)
   function go(key:string,id=''){location.hash=key+(id?'/'+encodeURIComponent(id):'');setDialog(null);setMobile(false)}
   function switchEnv(next:Environment,page=route.key,id=''){
-    sessionStorage.setItem('agentpulse-env',next)
+    if(guest&&next!=='demo')return
+    sessionStorage.setItem(envKey(),next)
     if(next!==env){setRuntime('');setPreview(undefined);setHealth(undefined);setData(undefined);setNotice('');setConnected(false);setEnv(next)}
     viewHistory('');setTopologyId('');go(page,id)
   }
@@ -134,9 +139,10 @@ function App(){
     let closed=false
     function connect(){
       ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
-      ws.onopen=()=>{if(!closed){setConnected(true);reload()}}
+      ws.onopen=()=>{if(!closed&&!standalone)ws?.send(authorization(env==='demo'))}
       ws.onmessage=message=>{
         const event=JSON.parse(message.data) as Event
+        if(event.event_type==='connected'){setConnected(true);reload()}
         if(closed||!streamMatches(event.environment,env))return
         if(event.event_type==='start'||event.event_type==='retry'){
           if(env!=='external'){viewHistory('');setRuntime(event.trace_id);setTopologyId(event.trace_id)}
@@ -164,11 +170,13 @@ function App(){
       ws.onclose=()=>{if(!closed){setConnected(false);timer=window.setTimeout(connect,1200)}}
     }
     connect()
+    const renew=()=>ws?.close()
+    addEventListener('session-change',renew)
     let polls=0
     const polling=window.setInterval(()=>{
       if(ws?.readyState!==WebSocket.OPEN||++polls%10===0)reload()
     },1500)
-    return ()=>{closed=true;ws?.close();clearTimeout(timer);clearTimeout(debounce);clearInterval(polling)}
+    return ()=>{removeEventListener('session-change',renew);closed=true;ws?.close();clearTimeout(timer);clearTimeout(debounce);clearInterval(polling)}
   },[env,home])
   useEffect(()=>{
     if(home)return
@@ -212,7 +220,7 @@ function App(){
     const span=[...networkTrace.data.spans].reverse().find(s=>s.agent_id===a.id)
     return {...a,status:span?.status||'idle' as const}
   })
-  if(home)return <Landing dark={dark} toggle={toggle} demo={()=>switchEnv('demo','network','showcase')}/>
+  if(home)return <Landing dark={dark} toggle={toggle} demo={()=>location.assign('/console?demo#network/showcase')}/>
   const theme=<ThemeButton dark={dark} toggle={toggle}/>
   return <div className={'shell '+(collapsed?'collapsed ':'')+(show?'show':'')}>
     <a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector<HTMLElement>("main h1")?.focus()}}>Skip navigation</a>
@@ -226,14 +234,20 @@ function App(){
           return <a href={'#'+key} title={label} aria-label={label} key={key} className={route.key===key?'active':''} aria-current={route.key===key?'page':undefined} onClick={()=>setMobile(false)}><Icon name={key} size={17}/><span>{label}</span>{key==='incidents'&&!!incidents.length&&<b>{incidents.length}</b>}</a>
         })}
       </section>)}</nav>
-      <a className="sidebar-bottom" href="#settings"><span className="workspace-icon">AP</span><span>Local workspace<small>AgentPulse v6</small></span><Icon name="right" size={14}/></a>
+      <a className="sidebar-bottom" href="#settings"><span className="workspace-icon">AP</span><span>{guest?'Demo':standalone?'Local':'Personal'} workspace<small>AgentPulse v6</small></span><Icon name="right" size={14}/></a>
     </aside>
     <div className="workspace">
       <header className="topbar">
         <div className="crumb"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={()=>setMobile(true)}><Icon name="panel" size={18}/></button><span className="crumb-root">{section}</span><Icon name="right" size={13}/><strong>{current[1]}</strong></div>
         <div className="top-actions">
           <button className="search-button control" aria-label="Global search and command palette" onClick={()=>{setQuery('');setDialog('search')}}><Icon name="search" size={16}/><span>Search workspace</span><kbd>⌘ K</kbd></button>
-          <label className="control environment"><Icon name="layers" size={15}/><select aria-label="Environment" value={env} onChange={e=>switchEnv(e.target.value as Environment)}><option value="demo">Simulation</option><option value="local">Local AI</option><option value="external">External telemetry</option></select><Icon name="chevron" size={12}/></label>
+          <label className="control environment"><Icon name="layers" size={15}/><select aria-label="Environment" value={env} onChange={e=>switchEnv(e.target.value as Environment)}><option value="demo">Simulation</option>{!guest&&<><option value="local">Local AI</option><option value="external">External telemetry</option></>}</select><Icon name="chevron" size={12}/></label>
+          {person&&<Account person={person} toggle={toggle} start={action=>{
+            if(action==='Explore simulation')switchEnv('demo','network')
+            if(action==='Configure providers')switchEnv('external','integrations')
+            if(action==='Create first workflow'){switchEnv('demo','workflows');setNotice('Choose a scenario and launch your first simulation.')}
+          }}/>}
+          {guest&&<a href="/console#overview" className="link">{session?'Dashboard':'Sign in'}</a>}
           {theme}<span className="system-state"><Dot tone={error?'red':connected?'green':'amber'}/>{error?'Degraded':connected?'Connected':'Reconnecting'}</span>
           <button className="icon-button notification" aria-label="Notifications" onClick={()=>setDialog('notifications')}><Icon name="bell" size={18}/>{!!incidents.length&&<i/>}</button>
         </div>
@@ -261,7 +275,7 @@ function App(){
         </div></div>}
         {data&&route.key==='agents'&&<AgentList data={data}/>}
         {data&&route.key==='workflows'&&<Workflows data={data} inspect={id=>{setTopologyId(id);go('network')}}/>}
-        {route.key==='integrations'&&<Integrations/>}
+        {route.key==='integrations'&&(guest?<a className="link" href="/console#integrations">Sign in for provider integrations →</a>:<Integrations preferred={person?.provider}/>)}
         {error&&<div className="error" role="alert">{error} <button className="link" onClick={reload}>Retry</button></div>}
         {!data&&!error&&<Panel title="Connecting to telemetry"><Empty>Loading workspace…</Empty></Panel>}
         {!!data?.inference?.legacy&&['overview','analytics'].includes(route.key)&&<p className="amber">{data.inference.legacy} historical runs hit the output limit. Success rates reflect recorded execution status only.</p>}
@@ -291,7 +305,7 @@ function App(){
         {data&&route.key==='replay'&&<Replay key={env} id={route.id} env={env} revision={revision} data={data} pick={id=>go('replay',id)}/>}
         {route.key==='copilot'&&<Copilot workflows={data?.workflows||[]} key={env+route.id+minutes} env={env} minutes={minutes} traceId={route.id} diagnostic={diagnostic}/>}
         {route.key==='settings'&&<div className="readout panel"><Icon name="settings"/><strong>Appearance · {dark?'Dark':'Light'}</strong>{theme}</div>}
-        {route.key==='settings'&&<Panel title="Workspace settings" sub="Local AgentPulse instance"><div className="detail-body"><dl><dt>Console</dt><dd>AgentPulse V6 · {legacy?'Restart required':'Local workspace'}</dd><dt>Telemetry</dt><dd>{connected?'Streaming via WebSocket':'Reconnecting · polling available'}</dd><dt>Ingestion endpoint</dt><dd><code>{location.origin}/api/telemetry</code></dd><dt>Live stream</dt><dd><code>/ws</code></dd><dt>Storage</dt><dd>SQLite</dd><dt>Cost model</dt><dd>{local?'No external API charges · operating costs excluded':'Estimated USD · provider billing unavailable'}</dd><dt>API reference</dt><dd><a className="text-button" href="/docs">Open API documentation</a></dd></dl>{env==='demo'&&<button className="control danger" onClick={()=>setDialog('reset')}>Reset demo data</button>}</div></Panel>}
+        {route.key==='settings'&&<Panel title="Workspace settings" sub="AgentPulse"><div className="detail-body"><dl><dt>Console</dt><dd>AgentPulse V6 · {legacy?'Restart required':guest?'Guest simulation':standalone?'Local workspace':'Private workspace'}</dd><dt>Telemetry</dt><dd>{connected?'Streaming via WebSocket':'Reconnecting · polling available'}</dd><dt>Ingestion endpoint</dt><dd><code>{location.origin}/api/telemetry</code></dd><dt>Live stream</dt><dd><code>/ws</code></dd><dt>Storage</dt><dd>{standalone||env==='demo'?'SQLite':'Supabase PostgreSQL'}</dd><dt>Cost model</dt><dd>{local?'No external API charges · operating costs excluded':'Estimated USD · provider billing unavailable'}</dd><dt>API reference</dt><dd><a className="text-button" href="/docs">Open API documentation</a></dd></dl>{env==='demo'&&<button className="control danger" onClick={()=>setDialog('reset')}>Reset demo data</button>}</div></Panel>}
       </main>
     </div>
     {notice&&<div className={'toast '+(actionFailed?'alert-toast':'')} role={actionFailed?'alert':'status'}><Icon name={actionFailed?'incidents':'check'} size={17}/>{notice}<button aria-label="Dismiss message" className="icon-button small" onClick={()=>setNotice('')}><Icon name="close" size={14}/></button></div>}
@@ -305,4 +319,4 @@ function App(){
     </dialog>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<Gate>{person=><App person={person}/>}</Gate>)

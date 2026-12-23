@@ -1,6 +1,6 @@
 # Run cloud providers in AgentPulse
 
-Use this build on a private machine only. The dashboard has no user accounts or public API access controls. Anyone who can reach the server could use your paid keys. Keep it on loopback. Do not deploy this build directly to a public Render service.
+See [account configuration](AUTH.md) for cloud use. Real execution requires both server configuration and owner approval. Cloud workspaces persist successful provider answers. The legacy local examples below require explicit AGENTPULSE_STANDALONE=1 with SUPABASE_URL unset on a trusted loopback-only machine.
 
 ## First run on Linux or Windows with WSL
 

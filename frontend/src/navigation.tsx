@@ -23,7 +23,7 @@ export const pages=[
   ['home','AgentPulse','AgentPulse','']
 ]
 export function Brand(){
-  return <a href="#home" className="wordmark" aria-label="AgentPulse home">
+  return <a href="/" className="wordmark" aria-label="AgentPulse home">
     <svg width="31" height="30" viewBox="0 0 32 30" aria-hidden="true" fill="none" stroke="var(--brand)" strokeWidth="4.2" strokeLinejoin="round">
       <path d="M0 20H6L13 4L18 16"/><path d="M12 15L17 26L24 10H32"/>
     </svg><span>AgentPulse</span>

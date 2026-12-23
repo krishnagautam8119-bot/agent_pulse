@@ -45,10 +45,10 @@ export function Workflows({data,inspect}:{data:Data;inspect?:(id:string)=>void})
   </Panel>
 }
 
-export function Integrations(){
+export function Integrations({preferred}:{preferred?:string}){
   return <div className="integrations">
-     {['Codex','Gemini','Claude','Perplexity','Grok'].map(name=><Provider key={name} name={name}/>)}
-    <Panel title="Ollama" sub="Local AI · loopback only" action={<a href="/api/local/health" className="link">Check model →</a>}>
+     {['Codex','Gemini','Claude','Perplexity','Grok'].sort((a,b)=>Number(b.toLowerCase()===preferred)-Number(a.toLowerCase()===preferred)).map(name=><Provider key={name} name={name}/>)}
+    <Panel title="Ollama" sub="Local AI · loopback only" action={<span>Choose Local AI to check the model</span>}>
       <div className="inset"><p>Start Ollama, install the model and select Local AI in the environment menu.</p><Copy value="ollama pull qwen3:4b" label="model command"/><pre>ollama pull qwen3:4b{'\n'}ollama list</pre>Use AGENTPULSE_MODEL in .env to choose another installed local tag. Restart AgentPulse after changing it.</div>
     </Panel>
     <Panel title="Python SDK" sub="External telemetry · HTTP" action={<a href="/docs" className="link">API reference →</a>}>

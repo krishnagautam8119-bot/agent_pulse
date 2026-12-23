@@ -1,0 +1,175 @@
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+  background: var(--surface);
+}
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(22px, 4vw, 70px);
+  gap: 44px;
+}
+.auth-main header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.account-form,
+.account-form form {
+  display: grid;
+  gap: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.auth-main form {
+  width: min(100%, 370px);
+  margin: auto;
+  padding-bottom: 6vh;
+}
+.account-form h1,
+.journey h2 {
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  font-size: 32px;
+  line-height: 1.1;
+}
+.account-form p,
+.journey p {
+  color: var(--sub);
+  line-height: 1.6;
+}
+.account-form label {
+  display: grid;
+  gap: 7px;
+  font-weight: 500;
+  font-size: 13px;
+}
+.account-form :is(input, select, .control, .primary) {
+  height: 43px;
+  width: 100%;
+  justify-content: center;
+  border-radius: 9px;
+}
+.account-form input,
+.account-form select {
+  padding: 0 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: inherit;
+}
+.pass-field {
+  position: relative;
+}
+.pass-field input {
+  padding-right: 64px;
+}
+.pass-field button {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  color: var(--link);
+}
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.separator:before,
+.separator:after {
+  content: '';
+  height: 1px;
+  background: var(--border);
+  flex: 1;
+}
+.journey {
+  display: grid;
+  place-items: center;
+  border-left: 1px solid var(--border);
+  background:
+    radial-gradient(var(--dots) 1px, transparent 1px) 0 0/20px 20px,
+    var(--canvas);
+}
+.journey > div {
+  width: 78%;
+  max-width: 490px;
+}
+.journey small,
+.journey strong {
+  color: var(--link);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.journey h2 {
+  margin: 26px 0 18px;
+  font-size: clamp(30px, 3.6vw, 62px);
+}
+.journey p {
+  max-width: 360px;
+  font-size: 16px;
+}
+.pipeline {
+  display: flex;
+  justify-content: space-between;
+  margin: 60px 0 24px;
+  background: linear-gradient(var(--brand), var(--brand)) center/100% 1px
+    no-repeat;
+}
+.pipeline button {
+  display: grid;
+  place-items: center;
+  width: 14%;
+  aspect-ratio: 1;
+  max-width: 56px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: 0.2s;
+}
+.pipeline button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 6px var(--soft);
+}
+.account-popup {
+  position: fixed;
+  right: 16px;
+  top: 64px;
+  z-index: 1000;
+  padding: 22px;
+  width: min(330px, calc(100vw - 32px));
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 60px #10102424;
+  text-align: left;
+}
+.account-popup summary {
+  cursor: pointer;
+}
+.account-popup form {
+  margin-top: 12px;
+}
+.gate {
+  padding: 12vh 10vw;
+}
+@media (max-width: 820px) {
+  .auth-layout {
+    display: block;
+  }
+  .journey {
+    display: none;
+  }
+  .auth-main {
+    min-height: 100dvh;
+  }
+  .auth-main input {
+    font-size: 16px;
+  }
+}

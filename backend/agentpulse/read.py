@@ -54,7 +54,7 @@ def dataset(conn, env, minutes, trace_id=None):
             SELECT count(*) total, count(CASE WHEN status!='cancelled' THEN end_at END) completed, avg(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN duration_ms END) latency,
                    sum(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN input_tokens+output_tokens END) tokens,
                    sum(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN estimated_cost END) cost,
-                   100.0*sum(status='success')/nullif(count(CASE WHEN status!='cancelled' THEN end_at END),0) success_rate
+                   100.0*sum(case when status='success' then 1 else 0 end)/nullif(count(CASE WHEN status!='cancelled' THEN end_at END),0) success_rate
             FROM executions WHERE environment=? AND start_at>=? AND start_at<?
         ''', (env, (start - timedelta(minutes=minutes)).isoformat(), start.isoformat()))[0]
         if previous["completed"]:

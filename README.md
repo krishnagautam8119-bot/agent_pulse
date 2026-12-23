@@ -1,4 +1,7 @@
 # AgentPulse V6 · Hackathon Edition
+
+**Start with [Supabase accounts and workspaces](AUTH.md).** The quick start and unauthenticated command examples below describe explicit loopback standalone mode. Set AGENTPULSE_STANDALONE=1 and leave SUPABASE_URL empty only for that mode. Cloud mode requires authenticated requests.
+
 [Render deployment instructions](RENDER.md)
 
 [Set up Gemini, Claude, Perplexity, Grok and Codex](PROVIDERS.md)
@@ -111,7 +114,7 @@ The suite uses temporary SQLite storage, an in-process API and mocked Ollama res
 - Check `curl http://127.0.0.1:11434/api/tags` on the host for offline or missing-model errors. A sandbox may deny loopback even when Ollama is healthy.
 - For slow first loads, warm the model or raise the deadline. For incomplete generation, shorten the task or raise the token limit. Restart after configuration changes. A 409 indicates a busy runner, incompatible request ID or ineligible retry.
 - One process and one local inference workload at a time. Hard restarts mark interrupted steps failed with unknown duration. Graceful shutdown cancels local generation. Streaming previews are temporary.
-- This is an unauthenticated local hackathon build. Keep both services on loopback. Do not forward ports. Prompts and outputs are stored in plaintext. Leave out credentials and back up SQLite before sharing or modifying the workspace. There is no tenant isolation, distributed scheduler or production reliability guarantee.
+- Standalone mode is unauthenticated. Keep both services on loopback. Do not forward ports. Prompts and outputs are stored in plaintext. Leave out credentials and back up SQLite before sharing or modifying the workspace. There is no tenant isolation, distributed scheduler or production reliability guarantee.
 
 ### Interpreting V6 telemetry
 

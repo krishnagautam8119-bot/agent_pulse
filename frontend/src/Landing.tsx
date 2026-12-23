@@ -1,3 +1,4 @@
+import {session,standalone} from './session'
 import {useState} from 'react'
 import {Brand,ThemeButton} from './navigation'
 import {Icon} from './ui'
@@ -20,15 +21,15 @@ export function Landing({dark,toggle,demo}:{dark:boolean;toggle:()=>void;demo:()
   const jump=(id:string)=>document.getElementById(id)?.scrollIntoView()
   return <div className="site">
     <header><Brand/><nav><button onClick={()=>jump('method')}>How it works</button><button onClick={()=>jump('developers')}>Developers</button><a href="/docs">API docs ↗</a></nav>
-      <div className="actions"><ThemeButton dark={dark} toggle={toggle}/><a className="control" href="#overview">Open console <Icon name="arrow" size={15}/></a></div>
+      <div className="actions"><ThemeButton dark={dark} toggle={toggle}/>{session||standalone?<a className="control" href="/console#overview">Open Dashboard</a>:<><a href="/console#overview">Sign In</a><a className="primary" href="/signup">Get Started</a></>}</div>
     </header>
     <main>
       <section className="hero">
         <div className="eyebrow"><span className="mark-bars">▰▰▰</span> Local-first agent infrastructure</div>
         <h1>When AI agents fail,<br/>don’t <em>start over.</em></h1>
         <p>AgentPulse helps developers observe, investigate and selectively recover multi-agent AI workflows with real execution evidence.</p>
-        <div className="actions"><a href="#overview" className="primary">Launch AgentPulse <Icon name="arrow"/></a>
-          <button className="control" onClick={demo}><Icon name="play" size={16}/>Explore the demo</button></div>
+        <div className="actions"><a href="/console#overview" className="primary">Launch AgentPulse <Icon name="arrow"/></a>
+          <button className="control" onClick={demo}><Icon name="play" size={16}/>Try Interactive Demo</button></div>
       </section>
       <section className="product-sample" aria-label="Interactive recovery illustration">
         <div className="sample-top"><div><Icon name="network"/><b>Execution path</b><small>Interactive example</small></div>
@@ -57,11 +58,11 @@ export function Landing({dark,toggle,demo}:{dark:boolean;toggle:()=>void;demo:()
         <div><div className="eyebrow">For developers</div><h2>Run on your machine.</h2>
           <p>Six roles share a single local Qwen model through Ollama. FastAPI commits spans to SQLite and delivers live events to React over WebSocket.</p>
           <p>Already have agents? Send external telemetry through the Python SDK and inspect the traces in their own environment.</p>
-          <a href="#integrations" className="link">View integrations →</a>
+          <a href="/console#integrations" className="link">View integrations →</a>
         </div>
         <pre><span># From the AgentPulse repository</span>{'\n'}ollama pull qwen3:4b{'\n'}sh scripts/start.sh{'\n\n'}<span># In a second terminal</span>{'\n'}python3 -m scripts.send_telemetry</pre>
       </section>
     </main>
-    <footer><Brand/><a href="#overview">Launch AgentPulse ↗</a></footer>
+    <footer><Brand/><a href="/console#overview">Launch AgentPulse ↗</a></footer>
   </div>
 }

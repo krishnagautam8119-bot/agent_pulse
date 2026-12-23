@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from . import cloud
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -89,7 +90,12 @@ CREATE INDEX IF NOT EXISTS workflows_environment_time ON workflows(environment, 
 
 @contextmanager
 def db():
-    path = Path(os.environ.get("AGENTPULSE_DB", ".data/agentpulse.db"))
+    space = cloud.current.get()
+    if space and space.uid:
+        with cloud.database(space.uid) as conn:
+            yield conn
+        return
+    path = space.path if space else Path(os.environ.get("AGENTPULSE_DB", ".data/agentpulse.db"))
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row

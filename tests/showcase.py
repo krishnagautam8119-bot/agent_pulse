@@ -38,6 +38,6 @@ def capture():
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, AGENTPULSE_DB=folder+"/test.sqlite"):
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, AGENTPULSE_STANDALONE="1", SUPABASE_URL="", AGENTPULSE_DB=folder+"/test.sqlite"):
         subprocess.run(["node", "check.mjs", "--live"], cwd="frontend", check=True,
                        input=json.dumps(capture()), text=True)

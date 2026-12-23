@@ -1,3 +1,4 @@
+import {requestApi} from './session'
 import {useState} from 'react'
 import {Panel} from './ui'
 
@@ -15,9 +16,9 @@ export function Provider({name}:{name:string}){
     if(run)setResult(undefined)
     setMessage(run?'Running '+name+'…':'Checking configuration…')
     try{
-      const res=await fetch('/api/'+name.toLowerCase()+'/'+(run?'launch':'health'),run?{
+      const res=await requestApi('/api/'+name.toLowerCase()+'/'+(run?'launch':'health'),run?{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task})
-      }:{})
+      }:{},false)
       const data=await res.json()
       if(!res.ok) setMessage(typeof data.detail==='string'?data.detail:'Request failed.')
       else if(run){setResult(data);setMessage('Completed · See External telemetry → Traces')}
