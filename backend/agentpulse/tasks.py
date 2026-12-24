@@ -1,3 +1,4 @@
+from .cloud import authorize, standalone
 import asyncio
 import time
 from uuid import uuid4
@@ -25,24 +26,30 @@ def routes(telemetry, slug):
 
     @router.get("/health")
     async def health():
+        authorize(slug, False)
         return {"status": configuration(), "busy": lock.locked(), "model": "CLI default" if is_codex else providers.model_for(slug)}
 
     @router.post("/launch")
     async def launch(body: Task):
         if not body.task.strip():
             raise HTTPException(422, "Enter a task.")
+        authorize(slug, False)
         if configuration() != "Configured":
             raise HTTPException(503, configuration())
         if lock.locked():
             raise HTTPException(409, name+" is already running.")
+        authorize(slug)
         async with lock:
             trace = slug+"-" + uuid4().hex
 
             async def record(kind, status, **fields):
+                metadata = {"label": name+" task", "agent_name": name}
+                if kind == "finish" and not error and not standalone():
+                    metadata["output"] = answer
                 await telemetry(Event(event_id=uuid4().hex, trace_id=trace, workflow_id=trace,
                                       span_id=trace if kind != "workflow" else trace+"-end",
                                       agent_id=agent, event_type=kind, status=status,
-                                      timestamp=now(), metadata={"label": name+" task", "agent_name": name},
+                                      timestamp=now(), metadata=metadata,
                                       **fields))
 
             start = time.monotonic()

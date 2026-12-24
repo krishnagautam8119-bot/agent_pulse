@@ -12,7 +12,7 @@ from backend.agentpulse.store import db
 class CodexTests(unittest.TestCase):
     def test_codex(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
-            "AGENTPULSE_DB": folder + "/db", "AGENTPULSE_CODEX": "0",
+            "AGENTPULSE_STANDALONE": "1", "SUPABASE_URL":"", "AGENTPULSE_DB": folder + "/db", "AGENTPULSE_CODEX": "0",
             "PATH": folder + os.pathsep + os.environ["PATH"], "CODEX_API_KEY": "dummy"
         }), TestClient(app) as client:
             url = "/api/codex/launch"

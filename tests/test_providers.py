@@ -16,7 +16,7 @@ class ProviderTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         env = {p[1]: "secret-"+slug for slug, p in PROVIDERS.items()}
-        self.enterContext(patch.dict(os.environ, AGENTPULSE_DB=folder.name+"/test.db", **env))
+        self.enterContext(patch.dict(os.environ, AGENTPULSE_STANDALONE="1", SUPABASE_URL="", AGENTPULSE_DB=folder.name+"/test.db", **env))
         self.client = self.enterContext(TestClient(app))
 
     def test_requests_and_usage(self):
@@ -62,3 +62,14 @@ class ProviderTests(unittest.TestCase):
             del os.environ[key]
             self.assertIn(key,self.client.get(f"/api/{slug}/health").json()["status"])
             self.assertEqual(self.client.post(f"/api/{slug}/launch",json={"task":"hi"}).status_code,503)
+
+    def test_timeout_and_offline(self):
+        for slug in PROVIDERS:
+            for exc,detail in [(httpx.ReadTimeout('internal'), 'timed out'),
+                               (httpx.ConnectError('internal'), 'Could not reach')]:
+                with patch.object(httpx.AsyncClient,'post',side_effect=exc):
+                    res=self.client.post('/api/'+slug+'/launch',json={'task':'test'})
+                self.assertEqual(res.status_code,502)
+                self.assertIn(detail,res.json()['detail'])
+                self.assertNotIn('internal',res.text)
+            self.assertFalse(self.client.get('/api/'+slug+'/health').json()['busy'])

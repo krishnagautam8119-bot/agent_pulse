@@ -18,7 +18,7 @@ class LocalTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.enterContext(patch.dict(os.environ, AGENTPULSE_DB=folder.name+"/test.sqlite", AGENTPULSE_MODEL="qwen3:4b"))
+        self.enterContext(patch.dict(os.environ, AGENTPULSE_STANDALONE="1", SUPABASE_URL="", AGENTPULSE_DB=folder.name+"/test.sqlite", AGENTPULSE_MODEL="qwen3:4b"))
         self.calls = []
         self.fail = self.hold = None
         self.mode = "ok"

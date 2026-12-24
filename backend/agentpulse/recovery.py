@@ -22,7 +22,7 @@ def recoveries(conn, env, minutes, trace_id=None):
                group_concat(e.agent_id || '=' || e.status) agent_ids, max(e.error_message) failure, count(e.span_id) calls, count(e.end_at) finished,
                sum(e.input_tokens) prompt,sum(e.output_tokens) generated,
                count(e.input_tokens + e.output_tokens) reported,
-               count(e.duration_ms) timed, sum(e.status='success') succeeded
+               count(e.duration_ms) timed, sum(case when e.status='success' then 1 else 0 end) succeeded
         FROM workflows w LEFT JOIN local_runs l ON l.trace_id=w.id
         LEFT JOIN executions e ON e.trace_id=w.id AND e.environment=w.environment
         WHERE w.environment=? GROUP BY w.id ORDER BY w.created_at, w.rowid

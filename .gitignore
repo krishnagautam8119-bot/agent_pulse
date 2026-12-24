@@ -10,3 +10,20 @@ frontend/dist/
 .checkpoint/
 AgentPulse-*.bundle
 .runtime/
+
+.env.*
+!.env.example
+
+# Local credentials and private key exports
+.envrc
+*.pem
+*.p12
+*.pfx
+*.key
+secrets/
+secrets.json
+credentials.json
+passwords.txt
+api-keys.txt
+
+.DS_Store

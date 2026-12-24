@@ -1,6 +1,6 @@
 # Run Codex in AgentPulse V6
 
-This version adds a standalone coding workflow under Integrations. It leaves the six Ollama stages unchanged. Use a trusted single-user machine on loopback only. The app has no user authentication. Anyone with access to the server could spend your API credits. Do not expose it through a public URL.
+See [account configuration](AUTH.md) for cloud use. Real execution requires both server configuration and owner approval. Cloud workspaces persist successful provider answers. The legacy local examples below require explicit AGENTPULSE_STANDALONE=1 with SUPABASE_URL unset on a trusted loopback-only machine.
 
 ## Quick start on Linux or Windows with WSL
 

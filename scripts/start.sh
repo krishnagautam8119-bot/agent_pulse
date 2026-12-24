@@ -12,11 +12,11 @@ if [ -z "${AGENTPULSE_PYTHON:-}" ]; then
   fi
   AGENTPULSE_PYTHON=.venv/bin/python
 fi
-if ! "$AGENTPULSE_PYTHON" -c 'import fastapi, uvicorn, websockets, httpx' 2>/dev/null; then
+if ! "$AGENTPULSE_PYTHON" -c 'import fastapi, uvicorn, websockets, httpx, psycopg_pool' 2>/dev/null; then
   "$AGENTPULSE_PYTHON" -m pip install -r backend/requirements.txt
 fi
-if [ ! -x frontend/node_modules/.bin/vite ]; then
+if [ ! -d frontend/node_modules/@supabase/supabase-js ] || [ ! -x frontend/node_modules/.bin/vite ]; then
   npm --prefix frontend ci
 fi
 npm --prefix frontend run build
-exec "$AGENTPULSE_PYTHON" -m uvicorn backend.agentpulse.main:app --host 127.0.0.1 --port "${AGENTPULSE_PORT:-8000}"
+exec "$AGENTPULSE_PYTHON" -m uvicorn backend.agentpulse.main:app --no-access-log --host 127.0.0.1 --port "${AGENTPULSE_PORT:-8000}"

@@ -15,7 +15,7 @@ class AgentPulseTest(unittest.TestCase):
         self.storage = tempfile.TemporaryDirectory()
         self.addCleanup(self.storage.cleanup)
         self.path = Path(self.storage.name) / "telemetry.sqlite"
-        env = patch.dict("os.environ", {"AGENTPULSE_DB": str(self.path)})
+        env = patch.dict("os.environ", {"AGENTPULSE_STANDALONE": "1", "SUPABASE_URL":"", "AGENTPULSE_DB": str(self.path)})
         env.start()
         self.addCleanup(env.stop)
 

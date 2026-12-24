@@ -17,7 +17,7 @@ from backend.agentpulse.store import db, initialize
 class EditionTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch.dict(os.environ, AGENTPULSE_DB=directory+"/edition.db",
+        self.enterContext(patch.dict(os.environ, AGENTPULSE_STANDALONE="1", SUPABASE_URL="", AGENTPULSE_DB=directory+"/edition.db",
                                      AGENTPULSE_MODEL="qwen3:4b", AGENTPULSE_MAX_TOKENS="410"))
         self.requests = []
         self.reason = "stop"

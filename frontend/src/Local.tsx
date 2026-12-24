@@ -4,7 +4,7 @@ import {elapsed,number,title,type Span,type Trace,type Data} from './model'
 import {Icon,Panel,Empty,Chart} from './ui'
 
 export type Preview={agent_id:string;trace_id:string;text:string}
-export type Health={model:string;status:string;active?:string;preview?:Preview}
+export type Health={message?:string;model:string;status:string;active?:string;preview?:Preview}
 const templates=[
   'Generate a startup launch plan',
   'Design a software feature',
@@ -23,7 +23,7 @@ export function Composer({health,close,submit,pending}:{health?:Health;close:()=
   function edit(value:string){setTask(value);renew(crypto.randomUUID())}
   return <form className="composer" onSubmit={e=>{e.preventDefault();if(task.trim())submit(task.trim(),key,agent?{agent,kind}:undefined)}}>
     <div className="dialog-title"><Icon name="network"/><h2>New local workflow</h2><button type="button" aria-label="Close" className="icon-button" onClick={close}><Icon name="close"/></button></div>
-    <p className="muted">Six sequential agents · {health?.model} · {health?.status||'Checking Ollama'}</p>
+    <p className="muted">Six sequential agents · {health?.model} · {health?.message||health?.status||'Checking Ollama'}</p>
     <div className="templates">{templates.map((t,i)=><button type="button" key={t} onClick={()=>edit(t)}><Icon name={['bolt','layers','search','traces'][i]}/>{t}</button>)}</div>
     <label>Task and supporting context
       <textarea autoFocus required maxLength={1400} value={task} onChange={e=>edit(e.target.value)} placeholder="Design a release checklist for a two-person team…"/>
@@ -37,7 +37,7 @@ export function Composer({health,close,submit,pending}:{health?:Health;close:()=
       </select></label>
     </div>
     {agent&&<p className="amber">Injected after {title(agent)} generates its answer. {kind==='timeout'&&'No real deadline expires.'}</p>}
-    <p className="muted">Stored in local SQLite. Leave out secrets. Research uses only supplied context. Generated code is never run.</p>
+    <p className="muted">Saved in your workspace. Leave out secrets. Research uses only supplied context. Generated code is never run.</p>
     <div className="actions"><span className="mono">{task.length} / 1400</span>
       <button className="primary" disabled={!task.trim()||pending||health?.status!=='ready'}><Icon name="play"/>Run locally</button>
     </div>

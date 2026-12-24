@@ -65,6 +65,7 @@ export function Recovery({env,minutes,revision,id,compact=false}:{compact?:boole
   const [data,set]=useState<Results>()
   const [error,fail]=useState('')
   useEffect(()=>{
+    if(env==='external')return
     const ctrl=new AbortController()
     recoveryEvidence(env,minutes,id,ctrl.signal)
       .then(v=>{if(ctrl.signal.aborted)return;set(v);fail('')},e=>{if(!ctrl.signal.aborted)fail(e.message)})

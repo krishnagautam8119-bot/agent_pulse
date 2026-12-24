@@ -1,3 +1,5 @@
+import {Account,Gate} from './Auth'
+import {guest,standalone,session,authorization,envKey,themeKey,profile,type Profile} from './session'
 import {Brand,ThemeButton,pages,sections} from './navigation'
 import {currentGraph,streamMatches} from './evidence'
 import {AgentList,Workflows,Integrations} from './Workspace'
@@ -20,21 +22,24 @@ import './style.css'
 
 function getLocation() {
   const [key,id='']=location.hash.slice(1).split('/')
-  const page=pages.some(p=>p[0]===key)?key:'home'
+  const page=pages.some(p=>p[0]===key)?key:location.pathname.startsWith('/console')?'overview':'home'
   try {return {key:page,id:decodeURIComponent(id)}}
   catch {return {key:page,id:''}}
 }
-function App(){
+function App({person:initial}:{person?:Profile}){
+  const [person,setPerson]=useState(initial)
   const [route,setRoute]=useState(getLocation)
-  const [dark,setDark]=useState(()=>localStorage.getItem('ap-theme')==='dark')
+  const [dark,setDark]=useState(()=>localStorage.getItem(themeKey())==='dark')
   function toggle(){
-    localStorage.setItem('ap-theme',dark?'light':'dark')
+    localStorage.setItem(themeKey(),dark?'light':'dark')
+    if(person)void profile({dark:!dark}).catch(()=>setNotice('Theme saved on this device only.'))
     setDark(!dark)
   }
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
   const [env,setEnv]=useState<Environment>(()=>{
-    const previous=sessionStorage.getItem('agentpulse-env')
-    return previous==='local'||previous==='external'?previous:'demo'
+    if(guest)return 'demo'
+    const previous=sessionStorage.getItem(envKey())
+    return previous==='local'||previous==='external'||previous==='demo'?previous:standalone?'demo':'external'
   })
   const [legacy,warn]=useState(false)
   useEffect(()=>{
@@ -46,6 +51,7 @@ function App(){
   const lastEnvironment=useRef(env)
   lastEnvironment.current=env
   const [data,setData]=useState<Data>()
+  const dashboardRequest=useRef<AbortController>()
   const [error,setError]=useState('')
   const [revision,refresh]=useState(0)
   const [connected,setConnected]=useState(false)
@@ -72,7 +78,7 @@ function App(){
     viewHistory('');setTopologyId('');go('network','showcase')
     document.documentElement.requestFullscreen?.().catch(()=>{})
   }
-  const home=route.key==='home'
+  const home=route.key==='home'||location.pathname==='/'
   const local=env==='local'
   const [health,setHealth]=useState<Health>()
   const [preview,setPreview]=useState<Preview>()
@@ -87,10 +93,22 @@ function App(){
   const incidents=data?.incidents.filter(i=>i.status!=='resolved')||[]
   const critical=incidents.some(i=>i.severity==='critical')
   const reload=()=>refresh(n=>n+1)
+  // Reset replaces every demo ID. Retire both rendered rows and any read
+  // already in flight before allowing actions on the replacement dataset.
+  function invalidateDemo(){
+    dashboardRequest.current?.abort()
+    setData(undefined)
+    setError('')
+    setRuntime('')
+    viewHistory('')
+    setTopologyId('')
+    reload()
+  }
   function go(key:string,id=''){location.hash=key+(id?'/'+encodeURIComponent(id):'');setDialog(null);setMobile(false)}
   function switchEnv(next:Environment,page=route.key,id=''){
-    sessionStorage.setItem('agentpulse-env',next)
-    if(next!==env){setRuntime('');setPreview(undefined);setHealth(undefined);setData(undefined);setNotice('');setConnected(false);setEnv(next)}
+    if(guest&&next!=='demo')return
+    sessionStorage.setItem(envKey(),next)
+    if(next!==env){setError('');setRuntime('');setPreview(undefined);setHealth(undefined);setData(undefined);setNotice('');setConnected(false);setEnv(next)}
     viewHistory('');setTopologyId('');go(page,id)
   }
   function open(id:string){go('traces',id)}
@@ -116,28 +134,32 @@ function App(){
     if(!local||home)return
     const controller=new AbortController()
     function check(){
+      if(document.hidden)return
       api<Health>('/local/health','GET',undefined,controller.signal).then(h=>{
         setHealth(h)
         const next=h.preview
         if(next)setPreview(p=>p?.trace_id===next.trace_id&&p.agent_id===next.agent_id&&p.text.length>next.text.length?p:next)
-      },()=>{if(!controller.signal.aborted)setHealth(undefined)})
+      },e=>{if(!controller.signal.aborted)setHealth({model:'Ollama',status:'unavailable',message:e.message})})
     }
     check()
     const timer=setInterval(check,6000)
     return ()=>{controller.abort();clearInterval(timer)}
-  },[local,connected,home])
+  },[local,home])
   useEffect(()=>{
     if(home)return
     let ws:WebSocket|undefined
     let timer:number
     let debounce:number
     let closed=false
+    let failures=0
     function connect(){
       ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
-      ws.onopen=()=>{if(!closed){setConnected(true);reload()}}
+      ws.onopen=()=>{if(!closed&&!standalone)ws?.send(authorization(env==='demo'))}
       ws.onmessage=message=>{
         const event=JSON.parse(message.data) as Event
-        if(closed||!streamMatches(event.environment,env))return
+        if(closed)return
+        if(event.event_type==='connected'){failures=0;setConnected(true);reload();return}
+        if(!streamMatches(event.environment,env))return
         if(event.event_type==='start'||event.event_type==='retry'){
           if(env!=='external'){viewHistory('');setRuntime(event.trace_id);setTopologyId(event.trace_id)}
         }
@@ -153,26 +175,37 @@ function App(){
           markFailed(event.status==='failed')
           setNotice(event.status==='failed'?'Workflow stopped at '+title(event.agent_id):event.status==='cancelled'?'Workflow cancelled':'Report ready · '+event.trace_id)
         }
-        if(event.event_type==='workflow'||event.event_type==='reset')setRuntime(current=>event.event_type==='reset'||current===event.trace_id?'':current)
-        if(event.event_type==='reset'){viewHistory('');setTopologyId('')}
+        if(event.event_type==='reset'){
+          clearTimeout(debounce)
+          invalidateDemo()
+          return
+        }
+        if(event.event_type==='workflow')setRuntime(current=>current===event.trace_id?'':current)
         if(event.environment){
           clearTimeout(debounce)
           debounce=window.setTimeout(reload,95)
         }
       }
       ws.onerror=()=>ws?.close()
-      ws.onclose=()=>{if(!closed){setConnected(false);timer=window.setTimeout(connect,1200)}}
+      ws.onclose=()=>{if(!closed){setConnected(false);timer=window.setTimeout(connect,Math.min(30000,1200*2**failures++))}}
     }
     connect()
+    const renew=()=>ws?.close()
+    addEventListener('session-change',renew)
+    const visible=()=>{if(!document.hidden)reload()}
+    document.addEventListener('visibilitychange',visible)
     let polls=0
     const polling=window.setInterval(()=>{
-      if(ws?.readyState!==WebSocket.OPEN||++polls%10===0)reload()
+      if(document.hidden)return
+      const interval=ws?.readyState===WebSocket.OPEN?20:Math.min(10,2**Math.min(failures,4))
+      if(++polls%interval===0)reload()
     },1500)
-    return ()=>{closed=true;ws?.close();clearTimeout(timer);clearTimeout(debounce);clearInterval(polling)}
+    return ()=>{removeEventListener('session-change',renew);document.removeEventListener('visibilitychange',visible);closed=true;ws?.close();clearTimeout(timer);clearTimeout(debounce);clearInterval(polling)}
   },[env,home])
   useEffect(()=>{
     if(home)return
     const controller=new AbortController()
+    dashboardRequest.current=controller
     api<Data>('/dashboard?environment='+env+'&minutes='+minutes,'GET',undefined,controller.signal).then(result=>{
       if(controller.signal.aborted)return
       setData(result);setError('')
@@ -186,7 +219,10 @@ function App(){
     try {
       const result=await api<{trace_id?:string}>(path,method,body)
       if(lastEnvironment.current!==env)return
-      reload();markFailed(false);setNotice(description)
+      // The HTTP response must also work when the socket is disconnected.
+      if(path==='/demo/reset')invalidateDemo()
+      else reload()
+      markFailed(false);setNotice(description)
       return result
     }catch(e){markFailed(true);setNotice((e as Error).message)}
     finally{setPending(false)}
@@ -212,7 +248,7 @@ function App(){
     const span=[...networkTrace.data.spans].reverse().find(s=>s.agent_id===a.id)
     return {...a,status:span?.status||'idle' as const}
   })
-  if(home)return <Landing dark={dark} toggle={toggle} demo={()=>switchEnv('demo','network','showcase')}/>
+  if(home)return <Landing dark={dark} toggle={toggle} demo={()=>location.assign('/console?demo#network/showcase')}/>
   const theme=<ThemeButton dark={dark} toggle={toggle}/>
   return <div className={'shell '+(collapsed?'collapsed ':'')+(show?'show':'')}>
     <a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector<HTMLElement>("main h1")?.focus()}}>Skip navigation</a>
@@ -226,14 +262,20 @@ function App(){
           return <a href={'#'+key} title={label} aria-label={label} key={key} className={route.key===key?'active':''} aria-current={route.key===key?'page':undefined} onClick={()=>setMobile(false)}><Icon name={key} size={17}/><span>{label}</span>{key==='incidents'&&!!incidents.length&&<b>{incidents.length}</b>}</a>
         })}
       </section>)}</nav>
-      <a className="sidebar-bottom" href="#settings"><span className="workspace-icon">AP</span><span>Local workspace<small>AgentPulse v6</small></span><Icon name="right" size={14}/></a>
+      <a className="sidebar-bottom" href="#settings"><span className="workspace-icon">AP</span><span>{guest?'Demo':standalone?'Local':'Personal'} workspace<small>AgentPulse v6</small></span><Icon name="right" size={14}/></a>
     </aside>
     <div className="workspace">
       <header className="topbar">
         <div className="crumb"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={()=>setMobile(true)}><Icon name="panel" size={18}/></button><span className="crumb-root">{section}</span><Icon name="right" size={13}/><strong>{current[1]}</strong></div>
         <div className="top-actions">
           <button className="search-button control" aria-label="Global search and command palette" onClick={()=>{setQuery('');setDialog('search')}}><Icon name="search" size={16}/><span>Search workspace</span><kbd>⌘ K</kbd></button>
-          <label className="control environment"><Icon name="layers" size={15}/><select aria-label="Environment" value={env} onChange={e=>switchEnv(e.target.value as Environment)}><option value="demo">Simulation</option><option value="local">Local AI</option><option value="external">External telemetry</option></select><Icon name="chevron" size={12}/></label>
+          <label className="control environment"><Icon name="layers" size={15}/><select aria-label="Environment" value={env} onChange={e=>switchEnv(e.target.value as Environment)}><option value="demo">Simulation</option>{!guest&&<><option value="local">Local AI</option><option value="external">External telemetry</option></>}</select><Icon name="chevron" size={12}/></label>
+          {person&&<Account person={person} onSave={setPerson} toggle={toggle} start={action=>{
+            if(action==='Explore simulation')switchEnv('demo','network')
+            if(action==='Configure providers')switchEnv('external','integrations')
+            if(action==='Create first workflow'){switchEnv('demo','workflows');setNotice('Choose a scenario and launch your first simulation.')}
+          }}/>}
+          {guest&&<a href="/console#overview" className="link">{session?'Dashboard':'Sign in'}</a>}
           {theme}<span className="system-state"><Dot tone={error?'red':connected?'green':'amber'}/>{error?'Degraded':connected?'Connected':'Reconnecting'}</span>
           <button className="icon-button notification" aria-label="Notifications" onClick={()=>setDialog('notifications')}><Icon name="bell" size={18}/>{!!incidents.length&&<i/>}</button>
         </div>
@@ -245,7 +287,7 @@ function App(){
         {local&&(show||busy||['workflows','network'].includes(route.key))&&<div className="demo-strip">
           <div className="demo-info"><span className="demo-icon"><Icon name="terminal"/></span><div>
             <strong>{health?.model||'Ollama'} · {busy?'Executing':health?title(health.status):'Checking connection'}</strong>
-            <small>{health?.status==='missing_model'?'Install the configured model with ollama pull':health&&health.status!=='ready'?'Check the local Ollama service on port 11434':'Local inference · No external API charges'}</small>
+            <small>{health?.message || (health?.status==='missing_model'?'Install the configured model with ollama pull':health&&health.status!=='ready'?'Check the local Ollama service on port 11434':'Local inference · No external API charges')}</small>
           </div></div>
           {!active&&show&&<button className="control guide" disabled={pending||health?.status!=='ready'} onClick={()=>void create(guidedTask,crypto.randomUUID(),{agent:'coding',kind:'execution'})}><Icon name="bolt"/>Guided demo · fail Coding</button>}
           {active&&<div className="demo-actions">
@@ -261,7 +303,7 @@ function App(){
         </div></div>}
         {data&&route.key==='agents'&&<AgentList data={data}/>}
         {data&&route.key==='workflows'&&<Workflows data={data} inspect={id=>{setTopologyId(id);go('network')}}/>}
-        {route.key==='integrations'&&<Integrations/>}
+        {route.key==='integrations'&&(guest?<a className="link" href="/console#integrations">Sign in for provider integrations →</a>:<Integrations preferred={person?.provider}/>)}
         {error&&<div className="error" role="alert">{error} <button className="link" onClick={reload}>Retry</button></div>}
         {!data&&!error&&<Panel title="Connecting to telemetry"><Empty>Loading workspace…</Empty></Panel>}
         {!!data?.inference?.legacy&&['overview','analytics'].includes(route.key)&&<p className="amber">{data.inference.legacy} historical runs hit the output limit. Success rates reflect recorded execution status only.</p>}
@@ -291,7 +333,7 @@ function App(){
         {data&&route.key==='replay'&&<Replay key={env} id={route.id} env={env} revision={revision} data={data} pick={id=>go('replay',id)}/>}
         {route.key==='copilot'&&<Copilot workflows={data?.workflows||[]} key={env+route.id+minutes} env={env} minutes={minutes} traceId={route.id} diagnostic={diagnostic}/>}
         {route.key==='settings'&&<div className="readout panel"><Icon name="settings"/><strong>Appearance · {dark?'Dark':'Light'}</strong>{theme}</div>}
-        {route.key==='settings'&&<Panel title="Workspace settings" sub="Local AgentPulse instance"><div className="detail-body"><dl><dt>Console</dt><dd>AgentPulse V6 · {legacy?'Restart required':'Local workspace'}</dd><dt>Telemetry</dt><dd>{connected?'Streaming via WebSocket':'Reconnecting · polling available'}</dd><dt>Ingestion endpoint</dt><dd><code>{location.origin}/api/telemetry</code></dd><dt>Live stream</dt><dd><code>/ws</code></dd><dt>Storage</dt><dd>SQLite</dd><dt>Cost model</dt><dd>{local?'No external API charges · operating costs excluded':'Estimated USD · provider billing unavailable'}</dd><dt>API reference</dt><dd><a className="text-button" href="/docs">Open API documentation</a></dd></dl>{env==='demo'&&<button className="control danger" onClick={()=>setDialog('reset')}>Reset demo data</button>}</div></Panel>}
+        {route.key==='settings'&&<Panel title="Workspace settings" sub="AgentPulse"><div className="detail-body"><dl><dt>Console</dt><dd>AgentPulse V6 · {legacy?'Restart required':guest?'Guest simulation':standalone?'Local workspace':'Private workspace'}</dd><dt>Telemetry</dt><dd>{connected?'Streaming via WebSocket':'Reconnecting · polling available'}</dd><dt>Ingestion endpoint</dt><dd><code>{location.origin}/api/telemetry</code></dd><dt>Live stream</dt><dd><code>/ws</code></dd><dt>Storage</dt><dd>{standalone||env==='demo'?'SQLite':'Supabase PostgreSQL'}</dd><dt>Cost model</dt><dd>{local?'No external API charges · operating costs excluded':'Estimated USD · provider billing unavailable'}</dd><dt>API reference</dt><dd><a className="text-button" href="/docs">Open API documentation</a></dd></dl>{env==='demo'&&<button className="control danger" onClick={()=>setDialog('reset')}>Reset demo data</button>}</div></Panel>}
       </main>
     </div>
     {notice&&<div className={'toast '+(actionFailed?'alert-toast':'')} role={actionFailed?'alert':'status'}><Icon name={actionFailed?'incidents':'check'} size={17}/>{notice}<button aria-label="Dismiss message" className="icon-button small" onClick={()=>setNotice('')}><Icon name="close" size={14}/></button></div>}
@@ -300,9 +342,9 @@ function App(){
         {dialog==='create'&&<Composer health={health} pending={pending} close={()=>setDialog(null)} submit={create}/>}
         {dialog==='search'&&<><div className="dialog-search"><Icon name="search"/><input autoFocus aria-label="Search pages and traces" placeholder="Search pages and traces…" value={query} onChange={e=>setQuery(e.target.value)}/><button className="icon-button" aria-label="Close search" onClick={()=>setDialog(null)}><Icon name="close" size={16}/></button></div><div className="dialog-list">{pages.filter(p=>p.join(' ').toLowerCase().includes(query.toLowerCase())).map(([key,label])=><button className="list-row full-button" key={key} onClick={()=>go(key)}><Icon name={key} size={16}/><span className="list-main">{label}</span><Icon name="arrow" size={14}/></button>)}{query.trim()&&data?.workflows.filter(w=>(w.label+' '+w.trace_id).toLowerCase().includes(query.toLowerCase())).slice(0,8).map(w=><button className="list-row full-button" key={w.id} onClick={()=>open(w.trace_id)}><Icon name="traces" size={16}/><span className="list-main">{w.label} · {w.trace_id}</span></button>)}</div></>}
         {dialog==='notifications'&&<><div className="dialog-title"><h2>Notifications</h2><Badge status={critical?'critical':incidents.length?'warning':'success'}/><button className="icon-button" aria-label="Close notifications" onClick={()=>setDialog(null)}><Icon name="close" size={16}/></button></div><div className="dialog-list">{incidents.length?incidents.slice(0,12).map(i=><button key={i.id} className="list-row full-button" onClick={()=>open(i.trace_id)}><Icon name="incidents" size={16}/><span className="list-main">{title(i.agent_id)} · {i.message}</span></button>):<Empty>No unread incident alerts.</Empty>}</div></>}
-        {dialog==='reset'&&<div className="reset-dialog"><h2>Reset demo data?</h2><p>Simulated runs and incidents will be replaced with the original demo history.</p><div className="actions"><button className="control" onClick={()=>setDialog(null)}>Cancel</button><button className="primary" disabled={pending} onClick={async()=>{const result=await action('/demo/reset','Demo reset');if(result){setRuntime('');setTopologyId('');go('overview')}}}>Reset demo</button></div></div>}
+        {dialog==='reset'&&<div className="reset-dialog"><h2>Reset demo data?</h2><p>Simulated runs and incidents will be replaced with the original demo history.</p><div className="actions"><button className="control" onClick={()=>setDialog(null)}>Cancel</button><button className="primary" disabled={pending} onClick={async()=>{const result=await action('/demo/reset','Demo reset');if(result)go('overview')}}>Reset demo</button></div></div>}
       </div>
     </dialog>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<Gate>{person=><App person={person}/>}</Gate>)

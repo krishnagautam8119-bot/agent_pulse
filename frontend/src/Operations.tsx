@@ -12,6 +12,7 @@ export function Analytics({data}:{data:Data}) {
   if(data.inference)return <LocalAnalytics data={data}/>
   const labels=Object.fromEntries([...data.agents.map(a=>[a.id,a.name]),...data.workflows.map(w=>[w.id,w.label])])
   return <>
+    {data.environment==='external'&&<p className="muted">Cost totals include only estimates supplied by telemetry senders. Unpriced provider calls can show zero even when billed.</p>}
     <div className="metrics analytics-metrics">{[['Estimated total',money(data.metrics.cost)],['Estimated cost per completed span',money(data.metrics.average_cost,5)],['Total tokens',number(data.metrics.tokens)]].map(([label,value])=><div className="metric" key={label}><div className="metric-label">{label}</div><div className="metric-value">{value}</div></div>)}</div>
     <Signals data={data}/>
     <div className="overview-grid">
@@ -183,7 +184,7 @@ export function Copilot({env,minutes,traceId,diagnostic,workflows}:{workflows:Da
   useEffect(()=>{if(diagnostic&&traceId)void ask(questions[0])},[diagnostic])
   function submit(e:FormEvent){e.preventDefault();setInput('');void ask(input)}
   return <Panel title="Diagnostic assistant" sub={useModel?'Local model selects verified findings':'Deterministic rules · stored telemetry'} action={<select aria-label="Workflow context" className="control" value={context} disabled={pending} onChange={e=>select(e.target.value)}><option value="">All workflows in range</option>{context&&!workflows.some(w=>w.trace_id===context)&&<option value={context}>{context}</option>}{workflows.map(w=><option key={w.id} value={w.trace_id}>{w.label} · {w.trace_id}</option>)}</select>} className="copilot-panel">
-    <label className="model-choice"><input type="checkbox" disabled={pending} checked={useModel} onChange={e=>toggle(e.target.checked)}/> Use Ollama to analyze evidence · deterministic fallback</label>
+    <label className="model-choice"><input type="checkbox" disabled={pending||env==='demo'} checked={useModel} onChange={e=>toggle(e.target.checked)}/> Use Ollama to analyze evidence · deterministic fallback</label>
     <div className="chat" aria-busy={pending} role="log" aria-label="Diagnostic history">{messages.length?messages.map((m,i)=><div className="exchange" key={i}><p className="question">{m.question}</p><p className="answer"><Icon name="copilot" size={18}/><span>{m.answer||'Analyzing telemetry…'}</span></p>
       {m.answer&&<Copy value={m.answer} label="response"/>}
       {m.metrics&&<div className="evidence">
