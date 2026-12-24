@@ -9,6 +9,7 @@ from unittest.mock import patch
 import uvicorn
 from playwright.sync_api import sync_playwright
 from backend.agentpulse.main import app
+from tests.guest_reset import check_reset
 
 def run():
     with socket.socket() as sock, sync_playwright() as api:
@@ -191,9 +192,7 @@ def run():
         page.get_by_role('button',name='Retry',exact=True).wait_for(timeout=9000)
         click('Retry')
         page.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Launch Workflow'&&!b.disabled)",timeout=12000)
-        page.get_by_role('button',name='Reset demo',exact=True).click()
-        page.locator('.reset-dialog .primary').click()
-        page.wait_for_url('**#overview')
+        check_reset(page)
         page.locator('aside nav a[href="#workflows"]').click()
         more=page.get_by_role('button',name='Show more workflows',exact=False)
         more.wait_for()
@@ -201,10 +200,6 @@ def run():
         more.click()
         assert page.locator('main .task-link').count()>50
         page.get_by_label('Workflow outcome').select_option('failed')
-        page.locator('aside nav a[href="#incidents"]').click()
-        click('Acknowledge')
-        page.get_by_text('Acknowledge',exact=True).wait_for(state='hidden')
-        click('Resolve')
         page.locator('aside nav a[href="#integrations"]').click()
         page.get_by_text('Sign in for provider integrations',exact=False).wait_for()
         assert not errors,errors

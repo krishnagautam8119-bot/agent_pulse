@@ -51,6 +51,7 @@ function App({person:initial}:{person?:Profile}){
   const lastEnvironment=useRef(env)
   lastEnvironment.current=env
   const [data,setData]=useState<Data>()
+  const dashboardRequest=useRef<AbortController>()
   const [error,setError]=useState('')
   const [revision,refresh]=useState(0)
   const [connected,setConnected]=useState(false)
@@ -92,6 +93,17 @@ function App({person:initial}:{person?:Profile}){
   const incidents=data?.incidents.filter(i=>i.status!=='resolved')||[]
   const critical=incidents.some(i=>i.severity==='critical')
   const reload=()=>refresh(n=>n+1)
+  // Reset replaces every demo ID. Retire both rendered rows and any read
+  // already in flight before allowing actions on the replacement dataset.
+  function invalidateDemo(){
+    dashboardRequest.current?.abort()
+    setData(undefined)
+    setError('')
+    setRuntime('')
+    viewHistory('')
+    setTopologyId('')
+    reload()
+  }
   function go(key:string,id=''){location.hash=key+(id?'/'+encodeURIComponent(id):'');setDialog(null);setMobile(false)}
   function switchEnv(next:Environment,page=route.key,id=''){
     if(guest&&next!=='demo')return
@@ -163,8 +175,12 @@ function App({person:initial}:{person?:Profile}){
           markFailed(event.status==='failed')
           setNotice(event.status==='failed'?'Workflow stopped at '+title(event.agent_id):event.status==='cancelled'?'Workflow cancelled':'Report ready · '+event.trace_id)
         }
-        if(event.event_type==='workflow'||event.event_type==='reset')setRuntime(current=>event.event_type==='reset'||current===event.trace_id?'':current)
-        if(event.event_type==='reset'){viewHistory('');setTopologyId('')}
+        if(event.event_type==='reset'){
+          clearTimeout(debounce)
+          invalidateDemo()
+          return
+        }
+        if(event.event_type==='workflow')setRuntime(current=>current===event.trace_id?'':current)
         if(event.environment){
           clearTimeout(debounce)
           debounce=window.setTimeout(reload,95)
@@ -189,6 +205,7 @@ function App({person:initial}:{person?:Profile}){
   useEffect(()=>{
     if(home)return
     const controller=new AbortController()
+    dashboardRequest.current=controller
     api<Data>('/dashboard?environment='+env+'&minutes='+minutes,'GET',undefined,controller.signal).then(result=>{
       if(controller.signal.aborted)return
       setData(result);setError('')
@@ -202,7 +219,10 @@ function App({person:initial}:{person?:Profile}){
     try {
       const result=await api<{trace_id?:string}>(path,method,body)
       if(lastEnvironment.current!==env)return
-      reload();markFailed(false);setNotice(description)
+      // The HTTP response must also work when the socket is disconnected.
+      if(path==='/demo/reset')invalidateDemo()
+      else reload()
+      markFailed(false);setNotice(description)
       return result
     }catch(e){markFailed(true);setNotice((e as Error).message)}
     finally{setPending(false)}
@@ -322,7 +342,7 @@ function App({person:initial}:{person?:Profile}){
         {dialog==='create'&&<Composer health={health} pending={pending} close={()=>setDialog(null)} submit={create}/>}
         {dialog==='search'&&<><div className="dialog-search"><Icon name="search"/><input autoFocus aria-label="Search pages and traces" placeholder="Search pages and traces…" value={query} onChange={e=>setQuery(e.target.value)}/><button className="icon-button" aria-label="Close search" onClick={()=>setDialog(null)}><Icon name="close" size={16}/></button></div><div className="dialog-list">{pages.filter(p=>p.join(' ').toLowerCase().includes(query.toLowerCase())).map(([key,label])=><button className="list-row full-button" key={key} onClick={()=>go(key)}><Icon name={key} size={16}/><span className="list-main">{label}</span><Icon name="arrow" size={14}/></button>)}{query.trim()&&data?.workflows.filter(w=>(w.label+' '+w.trace_id).toLowerCase().includes(query.toLowerCase())).slice(0,8).map(w=><button className="list-row full-button" key={w.id} onClick={()=>open(w.trace_id)}><Icon name="traces" size={16}/><span className="list-main">{w.label} · {w.trace_id}</span></button>)}</div></>}
         {dialog==='notifications'&&<><div className="dialog-title"><h2>Notifications</h2><Badge status={critical?'critical':incidents.length?'warning':'success'}/><button className="icon-button" aria-label="Close notifications" onClick={()=>setDialog(null)}><Icon name="close" size={16}/></button></div><div className="dialog-list">{incidents.length?incidents.slice(0,12).map(i=><button key={i.id} className="list-row full-button" onClick={()=>open(i.trace_id)}><Icon name="incidents" size={16}/><span className="list-main">{title(i.agent_id)} · {i.message}</span></button>):<Empty>No unread incident alerts.</Empty>}</div></>}
-        {dialog==='reset'&&<div className="reset-dialog"><h2>Reset demo data?</h2><p>Simulated runs and incidents will be replaced with the original demo history.</p><div className="actions"><button className="control" onClick={()=>setDialog(null)}>Cancel</button><button className="primary" disabled={pending} onClick={async()=>{const result=await action('/demo/reset','Demo reset');if(result){setRuntime('');setTopologyId('');go('overview')}}}>Reset demo</button></div></div>}
+        {dialog==='reset'&&<div className="reset-dialog"><h2>Reset demo data?</h2><p>Simulated runs and incidents will be replaced with the original demo history.</p><div className="actions"><button className="control" onClick={()=>setDialog(null)}>Cancel</button><button className="primary" disabled={pending} onClick={async()=>{const result=await action('/demo/reset','Demo reset');if(result)go('overview')}}>Reset demo</button></div></div>}
       </div>
     </dialog>
   </div>
