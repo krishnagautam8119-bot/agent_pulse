@@ -96,7 +96,7 @@ function App({person:initial}:{person?:Profile}){
   function switchEnv(next:Environment,page=route.key,id=''){
     if(guest&&next!=='demo')return
     sessionStorage.setItem(envKey(),next)
-    if(next!==env){setRuntime('');setPreview(undefined);setHealth(undefined);setData(undefined);setNotice('');setConnected(false);setEnv(next)}
+    if(next!==env){setError('');setRuntime('');setPreview(undefined);setHealth(undefined);setData(undefined);setNotice('');setConnected(false);setEnv(next)}
     viewHistory('');setTopologyId('');go(page,id)
   }
   function open(id:string){go('traces',id)}
@@ -122,6 +122,7 @@ function App({person:initial}:{person?:Profile}){
     if(!local||home)return
     const controller=new AbortController()
     function check(){
+      if(document.hidden)return
       api<Health>('/local/health','GET',undefined,controller.signal).then(h=>{
         setHealth(h)
         const next=h.preview
@@ -131,20 +132,22 @@ function App({person:initial}:{person?:Profile}){
     check()
     const timer=setInterval(check,6000)
     return ()=>{controller.abort();clearInterval(timer)}
-  },[local,connected,home])
+  },[local,home])
   useEffect(()=>{
     if(home)return
     let ws:WebSocket|undefined
     let timer:number
     let debounce:number
     let closed=false
+    let failures=0
     function connect(){
       ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
       ws.onopen=()=>{if(!closed&&!standalone)ws?.send(authorization(env==='demo'))}
       ws.onmessage=message=>{
         const event=JSON.parse(message.data) as Event
-        if(event.event_type==='connected'){setConnected(true);reload()}
-        if(closed||!streamMatches(event.environment,env))return
+        if(closed)return
+        if(event.event_type==='connected'){failures=0;setConnected(true);reload();return}
+        if(!streamMatches(event.environment,env))return
         if(event.event_type==='start'||event.event_type==='retry'){
           if(env!=='external'){viewHistory('');setRuntime(event.trace_id);setTopologyId(event.trace_id)}
         }
@@ -168,16 +171,20 @@ function App({person:initial}:{person?:Profile}){
         }
       }
       ws.onerror=()=>ws?.close()
-      ws.onclose=()=>{if(!closed){setConnected(false);timer=window.setTimeout(connect,1200)}}
+      ws.onclose=()=>{if(!closed){setConnected(false);timer=window.setTimeout(connect,Math.min(30000,1200*2**failures++))}}
     }
     connect()
     const renew=()=>ws?.close()
     addEventListener('session-change',renew)
+    const visible=()=>{if(!document.hidden)reload()}
+    document.addEventListener('visibilitychange',visible)
     let polls=0
     const polling=window.setInterval(()=>{
-      if(ws?.readyState!==WebSocket.OPEN||++polls%10===0)reload()
+      if(document.hidden)return
+      const interval=ws?.readyState===WebSocket.OPEN?20:Math.min(10,2**Math.min(failures,4))
+      if(++polls%interval===0)reload()
     },1500)
-    return ()=>{removeEventListener('session-change',renew);closed=true;ws?.close();clearTimeout(timer);clearTimeout(debounce);clearInterval(polling)}
+    return ()=>{removeEventListener('session-change',renew);document.removeEventListener('visibilitychange',visible);closed=true;ws?.close();clearTimeout(timer);clearTimeout(debounce);clearInterval(polling)}
   },[env,home])
   useEffect(()=>{
     if(home)return

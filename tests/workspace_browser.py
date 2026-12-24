@@ -40,6 +40,7 @@ def exercise(browser,origin):
     page.add_init_script("window.WebSocket=class extends WebSocket{constructor(...args){super(...args);window.qaSocket=this}}")
     page.set_default_timeout(6000)
     errors=[]
+    recoveries=[]
     sockets=[]
     page.on('pageerror',lambda e:errors.append(type(e).__name__))
     page.on('console',lambda e:errors.append(e.type) if e.type=='error' and 'status of 403' not in e.text else None)
@@ -49,6 +50,14 @@ def exercise(browser,origin):
     def route(r):
         path=r.request.url
         assert path.startswith(origin+'/')
+        if '/api/recovery?environment=external' in path:
+            recoveries.append(True)
+        for slug in ('claude','gemini','codex','grok','perplexity'):
+            if path==origin+'/api/'+slug+'/health':
+                return r.fulfill(json=dict(model='QA '+slug,status='Configured',busy=False))
+            if path==origin+'/api/'+slug+'/launch':
+                assert r.request.post_data_json['task']=='Test '+slug
+                return r.fulfill(json=dict(answer='Response from '+slug,trace='fixture',inputs=20,outputs=10,ms=55))
         if '/auth/v1/token' in path:
             return r.fulfill(json=dict(access_token='mock-session',refresh_token='mock-refresh',expires_in=3600,token_type='bearer',user=user))
         if '/auth/v1/logout' in path:
@@ -81,8 +90,27 @@ def exercise(browser,origin):
     shot('onboarding')
     click('Skip')
     page.get_by_text('Start collecting execution evidence').wait_for()
+    assert not recoveries
+    from sdk.client import Client
+    sdk=Client(origin,token='mock-session')
+    event=Client.event(trace_id='sdk-release',span_id='step',workflow_id='planned',agent_id='reporting',
+                       event_type='finish', status='success',estimated_cost=.013,metadata={'label':'SDK release record'})
+    assert sdk.send(event) and not sdk.send(event)
+    assert not recoveries
+    page.get_by_text('SDK release record',exact=True).first.wait_for()
+    page.goto(origin)
+    click('Open Dashboard')
+    page.get_by_label('Profile menu').wait_for()
+    page.evaluate("location.hash='workflows'")
+    page.locator('main .task-link').first.wait_for()
+    page.get_by_label('Search workflows').fill('SDK release')
+    assert page.locator('main .task-link').count()==1
+    nav('overview')
     page.get_by_label('Profile menu').click()
     click('Account settings')
+    page.fill('[name=name]','   ')
+    click('Save preferences')
+    page.get_by_text('Enter your full name.',exact=True).wait_for()
     page.fill('[name=name]','Morgan Lee')
     page.select_option('[name=provider]','claude')
     click('Save preferences')
@@ -91,6 +119,15 @@ def exercise(browser,origin):
     nav('integrations')
     assert page.locator('.integrations textarea').first.get_attribute('aria-label')=='Claude task'
     shot('integrations')
+    for name in ('Claude','Gemini','Codex','Grok','Perplexity'):
+        field=page.get_by_label(name+' task',exact=True)
+        card=page.locator('.panel').filter(has=field)
+        card.get_by_text('Check configuration →').click()
+        card.get_by_text('Configured',exact=True).wait_for()
+        field.fill('Test '+name.lower())
+        click('Run '+name)
+        card.get_by_text('Response from '+name.lower()).wait_for()
+    assert not recoveries
     page.reload()
     page.get_by_label('Profile menu').click()
     page.get_by_text('Morgan Lee',exact=True).wait_for()

@@ -430,8 +430,7 @@ export function Account({
             <>
               <h2>Welcome to AgentPulse</h2>
               <p>
-                Run a workflow, inspect each agent’s output and retry a failed
-                step. Simulation uses separate sample data.
+                Practice with a simulated workflow, inspect each agent’s output and retry a failed step. Real AI runs require owner approval.
               </p>
               {[
                 'Explore simulation',
@@ -459,6 +458,7 @@ export function Account({
                   onSubmit={(e) => {
                     e.preventDefault()
                     const f = new FormData(e.currentTarget)
+                    if(!String(f.get('name')).trim()){note('Enter your full name.');return}
                     void update({
                       full_name: String(f.get('name')).trim(),
                       provider: String(f.get('provider')),

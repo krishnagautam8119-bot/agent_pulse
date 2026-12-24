@@ -12,7 +12,7 @@ export type Data = {
   environment:Environment
   inference?:{legacy?:number;prompt:number;generated:number;duration:number;speed:number|null;missing:number;timed:number}
   previous:Pick<Data['metrics'],'total'|'latency'|'success_rate'|'tokens'|'cost'>|null
-  slow:number;over_budget:number;p50:number|null;p95:number|null;expensive:Span[]
+  slowest_trace?:string|null;slow:number;over_budget:number;p50:number|null;p95:number|null;expensive:Span[]
   metrics: {agents: number; active: number; total: number; success: number; failed: number; success_rate: number; latency: number; tokens: number; cost: number; average_cost: number}
   agents: Agent[]; series: Bucket[]; recent: Span[]; incidents: Incident[]; events: Event[]; workflows: Workflow[]
   by_agent: Group[]; by_workflow: Group[]; histogram: {label: string; count: number}[]

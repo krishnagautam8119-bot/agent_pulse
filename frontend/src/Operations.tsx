@@ -12,6 +12,7 @@ export function Analytics({data}:{data:Data}) {
   if(data.inference)return <LocalAnalytics data={data}/>
   const labels=Object.fromEntries([...data.agents.map(a=>[a.id,a.name]),...data.workflows.map(w=>[w.id,w.label])])
   return <>
+    {data.environment==='external'&&<p className="muted">Cost totals include only estimates supplied by telemetry senders. Unpriced provider calls can show zero even when billed.</p>}
     <div className="metrics analytics-metrics">{[['Estimated total',money(data.metrics.cost)],['Estimated cost per completed span',money(data.metrics.average_cost,5)],['Total tokens',number(data.metrics.tokens)]].map(([label,value])=><div className="metric" key={label}><div className="metric-label">{label}</div><div className="metric-value">{value}</div></div>)}</div>
     <Signals data={data}/>
     <div className="overview-grid">

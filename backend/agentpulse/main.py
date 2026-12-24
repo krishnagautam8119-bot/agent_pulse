@@ -197,7 +197,7 @@ def config():
 
 
 class Preferences(BaseModel):
-    full_name: str | None = Field(None, min_length=1, max_length=100)
+    full_name: str | None = Field(None, min_length=1, max_length=100, pattern=r"\S")
     dark: bool | None = None
     onboarded: bool | None = None
     provider: Literal["ollama","gemini","claude","perplexity","grok","codex"] | None = None
@@ -328,6 +328,10 @@ async def change_incident(incident_id: str, body: IncidentState):
 
 @app.post("/api/telemetry", status_code=202)
 async def telemetry(event: Event):
+    if event.event_type == "finish" and event.status not in ("success", "failed"):
+        raise HTTPException(422, "A finished span must report success or failure.")
+    if event.event_type == "start" and event.status != "running":
+        raise HTTPException(422, "A started span must be running.")
     if event.status == "cancelled":
         raise HTTPException(422, "Cancellation is reserved for local workflows.")
     event = event.model_copy(update={"environment": "external"})
@@ -369,9 +373,9 @@ async def local_health():
 
 @app.post("/api/local/launch", status_code=202)
 async def local_launch(body: LocalLaunch):
-    authorize("ollama", True)
     if not body.task.strip():
         raise HTTPException(422, "Enter a task.")
+    authorize("ollama", True)
     return {"trace_id": await scope().local.launch(body.task.strip(), key=body.request_id, failure=body.failure.model_dump() if body.failure else None)}
 
 

@@ -10,8 +10,8 @@ Use one worker. The public landing page is at `/`. Sign-in, registration and the
 
 | Flow | Local | Production |
 |---|---|---|
-| Email confirmation and Google | http://127.0.0.1:8000/auth/callback | https://agentpulse-zm2p.onrender.com/auth/callback |
-| Password reset | http://127.0.0.1:8000/auth/reset | https://agentpulse-zm2p.onrender.com/auth/reset |
+| Email confirmation and Google | http://127.0.0.1:8000/auth/callback | https://agentpulse-v6.onrender.com/auth/callback |
+| Password reset | http://127.0.0.1:8000/auth/reset | https://agentpulse-v6.onrender.com/auth/reset |
 
 Keep the confirmation template on Supabase ConfirmationURL. Default recovery links use PKCE and require the browser profile that requested them. Switching between localhost and 127.0.0.1, opening an email in an embedded browser or clearing storage can lose the verifier. Expired or consumed codes require a fresh email. Check [Supabase redirect settings](https://supabase.com/docs/guides/auth/redirect-urls).
 
@@ -95,3 +95,9 @@ PYTHONPATH=. .venv/bin/python tests/workspace_browser.py
 The Playwright tests require Chrome. auth_browser mocks Auth and profile responses. workspace_browser mocks identity and Ollama, uses real local FastAPI and PostgreSQL and saves screenshots to .runtime/qa. Only use a disposable fixture. Synthetic users and rows remain in it after testing. The offline export test uses generated local API fixtures. The PostgreSQL tests skip unless AP_TEST_SOCKET points to a disposable local Unix socket on port 54985 with a postgres database, local test access for postgres and agentpulse_api, mock auth.users(id uuid primary key), anon and authenticated roles and the migration applied. Never point tests at production.
 
 Before rollout, test a **real staging** signup, inbox confirmation, Google consent, recovery link, password change, refresh, logout and deep link. Open two independent browser profiles and compare empty dashboards. Send synthetic telemetry as one account, then check the second cannot read the trace, download its export, retry it or see its live events. Verify unapproved launches are denied. Test approved execution only with permission and a spending cap.
+
+## Current release verification
+
+Run `bash scripts/qa.sh --staging` from the repository root. Without the flag it runs locally. See [QA_REPORT.md](QA_REPORT.md) for requirements. The shared QA runner creates its own temporary PostgreSQL cluster. Do not provide production credentials. The individual AP_TEST_SOCKET commands above are for fixture maintainers.
+
+The staging callback paths are `https://agentpulse-staging.onrender.com/auth/callback` and `https://agentpulse-staging.onrender.com/auth/reset`. Use an independent staging project. Do not copy the example production project reference into a staging database connection. Register both URLs in that project's redirect allowlist and verify the delivered emails use the staging host.

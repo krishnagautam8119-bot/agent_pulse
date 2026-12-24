@@ -24,9 +24,21 @@ export async function init(update: () => void) {
   const config = await fetch('/api/config').then((r) => r.json())
   standalone = config.standalone
   if (!standalone && config.url && config.key) {
+    // Keep the existing Supabase storage namespace. Public pages without a
+    // session do not need the SDK. Always process callback URLs.
+    const storageKey = 'sb-' + new URL(config.url).hostname.split('.')[0] + '-auth-token'
+    if ((guest || (location.pathname === '/' && !location.search && !location.hash))
+        && !localStorage.getItem(storageKey)) {
+      const sync = (e: StorageEvent) => {
+        if (e.key === storageKey && e.newValue) location.reload()
+      }
+      window.addEventListener('storage', sync)
+      return
+    }
     const { createClient } = await import('@supabase/supabase-js')
     const sdk = (client = createClient(config.url, config.key, {
       auth: {
+        storageKey,
         flowType: 'pkce',
         persistSession: true,
         autoRefreshToken: true,

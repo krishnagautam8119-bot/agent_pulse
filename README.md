@@ -2,7 +2,9 @@
 
 **Start with [Supabase accounts and workspaces](AUTH.md).** The quick start and unauthenticated command examples below describe explicit loopback standalone mode. Set AGENTPULSE_STANDALONE=1 and leave SUPABASE_URL empty only for that mode. Cloud mode requires authenticated requests.
 
-[Render deployment instructions](RENDER.md)
+[Client guide](CLIENT_ONBOARDING.md) · [QA report](QA_REPORT.md) · [Deployment checklist](DEPLOYMENT_CHECKLIST.md) · [Render deployment instructions](RENDER.md)
+
+Run `bash scripts/qa.sh` for local QA or append `--staging` to include read-only staging checks.
 
 [Set up Gemini, Claude, Perplexity, Grok and Codex](PROVIDERS.md)
 

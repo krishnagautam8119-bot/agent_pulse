@@ -25,7 +25,7 @@ def standalone():
 
 
 async def verify(token):
-    if not token or len(token) > 16384 or not token.isascii():
+    if not token or len(token) > 16384 or not token.isascii() or not token.isprintable():
         raise HTTPException(401, "Sign in to continue.")
     try:
         async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
@@ -98,9 +98,11 @@ class Postgres:
 def database(uid):
     try:
         with pool().connection() as conn:
-            conn.execute("set local search_path = agentpulse, pg_catalog")
-            conn.execute("select set_config('agentpulse.uid', %s, true)", (uid,))
-            if conn.execute("select current_user").fetchone()[0] != "agentpulse_api":
+            # Both settings are transaction-scoped and require one round trip.
+            identity = conn.execute("""select current_user,
+                set_config('search_path', 'agentpulse, pg_catalog', true),
+                set_config('agentpulse.uid', %s, true)""", (uid,)).fetchone()
+            if identity[0] != "agentpulse_api":
                 raise HTTPException(503, "Use the restricted database role.")
             yield Postgres(conn)
     except (OperationalError, InterfaceError):

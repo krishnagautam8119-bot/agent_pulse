@@ -72,6 +72,7 @@ def run():
             page.goto(origin)
             page.get_by_text('Sign In',exact=True).wait_for()
             fits()
+            assert page.evaluate("performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.js')).length")==1
             click('Get Started')
             page.get_by_label('Full name').wait_for()
             fits()
@@ -193,6 +194,19 @@ def run():
         page.get_by_role('button',name='Reset demo',exact=True).click()
         page.locator('.reset-dialog .primary').click()
         page.wait_for_url('**#overview')
+        page.locator('aside nav a[href="#workflows"]').click()
+        more=page.get_by_role('button',name='Show more workflows',exact=False)
+        more.wait_for()
+        assert page.locator('main .task-link').count()==50
+        more.click()
+        assert page.locator('main .task-link').count()>50
+        page.get_by_label('Workflow outcome').select_option('failed')
+        page.locator('aside nav a[href="#incidents"]').click()
+        click('Acknowledge')
+        page.get_by_text('Acknowledge',exact=True).wait_for(state='hidden')
+        click('Resolve')
+        page.locator('aside nav a[href="#integrations"]').click()
+        page.get_by_text('Sign in for provider integrations',exact=False).wait_for()
         assert not errors,errors
         print('Mock registration, recovery email, login, onboarding, logout, deep link, guest and responsive checks passed')
         browser.close()

@@ -30,7 +30,7 @@ export function Overview({data,open,live,minutes,revision,launch}:{launch:()=>vo
   const metrics=[
     ['total','Agent spans',number(m.total)],['success_rate','Span success',m.success+m.failed?m.success_rate.toFixed(1)+'%':'—'],
     ['latency','Mean latency',elapsed(data.p50===null?null:m.latency)],['tokens','Reported tokens',compact(m.tokens)],
-    ['cost',data.inference?'External API':'Estimated cost',money(m.cost)]
+    ['cost',data.inference?'External API':data.environment==='external'?'Reported estimates':'Simulated cost',money(m.cost)]
   ] as const
   const outcomes=['success','failed','running','incomplete','cancelled'].map(s=>({s,n:runs.filter(w=>outcome(w)===s).length})).filter(v=>v.n)
   return <>

@@ -15,11 +15,21 @@ WORKFLOWS = """
     ) AS trace_id FROM workflows
 """
 
+# Fetch payloads only from the trace inspector. Pulling every prompt and answer
+# into a range aggregation made memory grow with total output bytes.
+SPAN_SUMMARY = """SELECT trace_id, span_id, workflow_id, parent_span_id, agent_id,
+    status, start_at, end_at, duration_ms, input_tokens, output_tokens, estimated_cost,
+    error_message, environment FROM executions """
+
+
 def dataset(conn, env, minutes, trace_id=None):
     end = datetime.now(timezone.utc)
     start = end - timedelta(minutes=minutes)
     params = (env, start.isoformat())
-    spans = rows(conn, "SELECT * FROM executions WHERE environment=? AND start_at>=? ORDER BY start_at DESC", params)
+    if trace_id:
+        spans = rows(conn, SPAN_SUMMARY + "WHERE environment=? AND trace_id=? ORDER BY start_at DESC", (env, trace_id))
+    else:
+        spans = rows(conn, SPAN_SUMMARY + "WHERE environment=? AND start_at>=? ORDER BY start_at DESC", params)
     workflows = rows(conn, WORKFLOWS + """
         WHERE environment=? AND (created_at>=? OR (environment='local' AND status='running'))
         ORDER BY created_at DESC
@@ -38,7 +48,6 @@ def dataset(conn, env, minutes, trace_id=None):
     events = [json.loads(row["payload"]) for row in conn.execute(
         "SELECT payload FROM telemetry WHERE environment=? ORDER BY timestamp DESC,rowid DESC LIMIT 25", (env,))]
     if trace_id:
-        spans = rows(conn, "SELECT * FROM executions WHERE environment=? AND trace_id=? ORDER BY start_at DESC", (env, trace_id))
         incidents = rows(conn, "SELECT * FROM incidents WHERE environment=? AND trace_id=? ORDER BY timestamp DESC", (env, trace_id))
     result = summarize(spans, workflows, incidents, agents, events, start, end)
     result["environment"] = env
@@ -52,9 +61,9 @@ def dataset(conn, env, minutes, trace_id=None):
     if not trace_id:
         previous = rows(conn, '''
             SELECT count(*) total, count(CASE WHEN status!='cancelled' THEN end_at END) completed, avg(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN duration_ms END) latency,
-                   sum(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN input_tokens+output_tokens END) tokens,
+                   sum(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN coalesce(input_tokens,0)+coalesce(output_tokens,0) END) tokens,
                    sum(CASE WHEN status!='cancelled' AND end_at IS NOT NULL THEN estimated_cost END) cost,
-                   100.0*sum(case when status='success' then 1 else 0 end)/nullif(count(CASE WHEN status!='cancelled' THEN end_at END),0) success_rate
+                   100.0*sum(case when status='success' and end_at is not null then 1 else 0 end)/nullif(count(CASE WHEN status!='cancelled' THEN end_at END),0) success_rate
             FROM executions WHERE environment=? AND start_at>=? AND start_at<?
         ''', (env, (start - timedelta(minutes=minutes)).isoformat(), start.isoformat()))[0]
         if previous["completed"]:
@@ -105,6 +114,7 @@ def summarize(spans, workflows, incidents, agents, events, start, end):
         return durations[ceil(len(durations)*p/100)-1] if durations else None
     return {
         "p50": percentile(50), "p95": percentile(95),
+        "slowest_trace": max(completed, key=lambda s: s["duration_ms"] or 0).get("trace_id") if durations else None,
         "slow": sum(ms >= 2000 for ms in durations),
         "over_budget": sum(s["estimated_cost"] >= .12 for s in completed),
         "expensive": sorted(completed, key=lambda s: -s["estimated_cost"])[:5],

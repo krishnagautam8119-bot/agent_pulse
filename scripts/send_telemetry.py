@@ -13,7 +13,7 @@ def main():
     trace_id, span_id = uuid4().hex, uuid4().hex
     context = dict(trace_id=trace_id, workflow_id=trace_id, span_id=span_id, agent_id="catalog-example")
     start = client.event(**context, event_type="start", status="running",
-                         metadata={"agent_name": "Catalog Example", "label": "Catalog summary", "input": "Create a product summary"})
+                         metadata={"agent_name": "Catalog Example", "label": "SDK example · synthetic catalog summary", "input": "Create a product summary"})
     client.send(start)
     clock = time.monotonic()
     output = "Catalog summary: 3 products available"

@@ -1,4 +1,5 @@
 import {Provider} from "./Provider"
+import {standalone} from './session'
 import {useState} from 'react'
 import {elapsed,fullTime,number,title,type Data,type Workflow} from './model'
 import {Copy,Badge,Empty,Icon,Panel} from './ui'
@@ -27,6 +28,8 @@ export function AgentList({data,short=false}:{data:Data;short?:boolean}){
 export function Workflows({data,inspect}:{data:Data;inspect?:(id:string)=>void}){
   const [q,search]=useState('')
   const [status,filter]=useState('all')
+  const [limit,expand]=useState(50)
+  const totals=new Map(data.by_workflow.map(group=>[group.id,group]))
   const rows=data.workflows.filter(w=>(w.label+' '+w.trace_id).toLowerCase().includes(q.toLowerCase())&&(status==='all'||outcome(w)===status))
   return <Panel title={inspect?'Workflow history':'Recent workflows'} action={inspect?<div className="actions">
     <input className="control" placeholder="Task or trace ID" aria-label="Search workflows" value={q} onChange={e=>search(e.target.value)}/>
@@ -35,24 +38,27 @@ export function Workflows({data,inspect}:{data:Data;inspect?:(id:string)=>void})
     </select></div>:<a className="link" href="#workflows">All workflows →</a>}>
     {!rows.length?<Empty>No matching workflows in this range.</Empty>:<div className="table-scroll"><table>
       <thead><tr><th>Workflow</th><th>Outcome</th><th>Started</th><th>Reported tokens</th>{inspect&&<th>Agent time</th>}{inspect&&<th>Inspect</th>}</tr></thead>
-      <tbody>{rows.slice(0,inspect?undefined:6).map(w=>{
-        const stats=data.by_workflow.find(g=>g.id===w.id)
+      <tbody>{rows.slice(0,inspect?limit:6).map(w=>{
+        const stats=totals.get(w.id)
         return <tr key={w.id}><td><a className="task-link" href={'#traces/'+encodeURIComponent(w.trace_id)}>{w.label}</a><small className="mono">{w.retry_of?'↳ Retry · ':''}{w.trace_id}</small></td><td><Badge status={outcome(w)}/></td><td>{fullTime(w.created_at)}</td><td>{stats?number(stats.tokens):'—'}</td>
           {inspect&&<td>{stats?elapsed(stats.latency):'—'}</td>}{inspect&&<td><div className="actions"><button className="link" onClick={()=>inspect(w.trace_id)}>Network</button><a className="link" href={'#replay/'+encodeURIComponent(w.trace_id)}>Replay</a></div></td>}
         </tr>
       })}</tbody>
     </table></div>}
+    {inspect&&rows.length>limit&&<button className="control" onClick={()=>expand(limit+50)}>Show more workflows ({rows.length-limit} remaining)</button>}
   </Panel>
 }
 
 export function Integrations({preferred}:{preferred?:string}){
+  const command='python3 -m scripts.send_telemetry --url '+location.origin
   return <div className="integrations">
+     {!standalone&&<div className="panel detail-body" style={{gridColumn:'1 / -1'}}><strong>Connect a provider</strong><p>Real runs require workspace owner approval. Check configuration before sending a task. Completed cloud runs appear in External telemetry. Use Simulation to practice without API charges.</p></div>}
      {['Codex','Gemini','Claude','Perplexity','Grok'].sort((a,b)=>Number(b.toLowerCase()===preferred)-Number(a.toLowerCase()===preferred)).map(name=><Provider key={name} name={name}/>)}
     <Panel title="Ollama" sub="Local AI · loopback only" action={<span>Choose Local AI to check the model</span>}>
-      <div className="inset"><p>Start Ollama, install the model and select Local AI in the environment menu.</p><Copy value="ollama pull qwen3:4b" label="model command"/><pre>ollama pull qwen3:4b{'\n'}ollama list</pre>Use AGENTPULSE_MODEL in .env to choose another installed local tag. Restart AgentPulse after changing it.</div>
+      <div className="inset"><p>Ollama must run on the AgentPulse server. Ask the operator to install the model, then select Local AI.</p><Copy value="ollama pull qwen3:4b" label="model command"/><pre>ollama pull qwen3:4b{'\n'}ollama list</pre>Use AGENTPULSE_MODEL in .env to choose another installed local tag. Restart AgentPulse after changing it.</div>
     </Panel>
     <Panel title="Python SDK" sub="External telemetry · HTTP" action={<a href="/docs" className="link">API reference →</a>}>
-      <div className="inset"><p>Run the example from the project root. Switch to External telemetry and inspect the new events in Traces.</p><Copy value="python3 -m scripts.send_telemetry" label="example command"/><pre>python3 -m scripts.send_telemetry</pre><dl><dt>Ingest</dt><dd>POST {location.origin}/api/telemetry</dd><dt>Stream</dt><dd>{location.protocol==='https:'?'wss':'ws'}://{location.host}/ws</dd></dl></div>
+      <div className="inset"><p>This example writes a synthetic trace to your selected server. Run it from the project root. { !standalone && 'First supply your short-lived user access token through AGENTPULSE_ACCESS_TOKEN in the sending process. Never use a provider key.' } Open External telemetry → Traces to inspect the events.</p><Copy value={command} label="example command"/><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{command}</pre><dl><dt>Ingest</dt><dd>POST {location.origin}/api/telemetry</dd><dt>Stream</dt><dd>{location.protocol==='https:'?'wss':'ws'}://{location.host}/ws</dd></dl></div>
     </Panel>
   </div>
 }
