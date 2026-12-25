@@ -48,7 +48,7 @@ export function Comparison({row:r}:{row:RecordRow}){
   const max=Math.max(1,r.baseline?.duration_ms||0,...r.chain.map(a=>a.duration_ms||0))
   return <div className="compare">
     <div className="readout"><strong>{title(r.agent)} · {r.model||'Simulation'}</strong>
-      {r.avoided!=null&&<b className="violet">{r.avoided} of {order.length} calls avoided during retry</b>}
+      {r.avoided!=null&&<b className="operative">{r.avoided} of {order.length} calls avoided during retry</b>}
       <span>{elapsed(r.work_ms)} combined execution</span><span>{elapsed(r.end_to_end_ms)} incl. waits</span>
       <span>{usage(r)} tokens across attempts</span></div>
     <div className="impact-strip">{[['Original failure',r.original.duration_ms],['Selective retry',r.retry.duration_ms],['Between attempts',r.end_to_end_ms!=null&&r.work_ms!=null?Math.max(0,r.end_to_end_ms-r.work_ms):null],['End to end',r.end_to_end_ms]].map(([label,value])=><div key={label}><small>{label}</small><strong>{elapsed(value as number|null)}</strong></div>)}</div>

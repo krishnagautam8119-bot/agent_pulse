@@ -30,7 +30,7 @@ export function Provider({name}:{name:string}){
     <button className="link" disabled={busy} onClick={()=>request(false)}>Check configuration →</button>}>
     <div className="inset">
       <p>Your prompt goes to {name}. Leave out secrets. API usage may incur charges.</p>
-      <textarea style={{width:'100%',padding:12,color:'inherit',background:'transparent',border:'1px solid #92929a',borderRadius:8}}
+      <textarea style={{width:'100%',padding:12,color:'inherit',background:'transparent',border:'1px solid var(--line)',borderRadius:4}}
         rows={5} aria-label={name+" task"} maxLength={12000} disabled={busy} value={task}
         placeholder={coding?"Paste a function and ask for tests.":"Enter a task for "+name}
         onChange={e=>setTask(e.target.value)}/>

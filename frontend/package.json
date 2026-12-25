@@ -8,8 +8,9 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^0.468.0",
     "react": "18.3.1",

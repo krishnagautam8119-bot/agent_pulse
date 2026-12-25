@@ -24,7 +24,7 @@ export function Run({trace,data,demo,retry,disabled}:{trace:Trace;data:Data;demo
   const start=Date.parse(spans[0]?.start_at||w.created_at)
   const duration=Math.max(0,...spans.map(s=>(s.end_at?Date.parse(s.end_at):Date.parse(s.start_at)+timing(s,now))-start))
   return <section className="panel detail-body run-summary">
-    <div className="readout"><strong title={w.label}>{w.label}</strong>{current&&<b className="violet">{current.agent_id}</b>}<Badge status={incomplete&&w.status==='success'?'Incomplete':w.status}/>
+    <div className="readout"><strong title={w.label}>{w.label}</strong>{current&&<b className="operative">{current.agent_id}</b>}<Badge status={incomplete&&w.status==='success'?'Incomplete':w.status}/>
     {trace.failure&&<span className="amber">Planned fault · {trace.failure.agent} / {trace.failure.kind}</span>}
     {recovery&&<b className="retry-label">{w.status==='success'?incomplete?'Incomplete':'Recovered':w.status==='failed'?'Retry failed':w.status==='cancelled'?'Retry cancelled':'Recovering'}{local&&' · '+first+' upstream calls avoided'}</b>}
     <span>{completed.length}{demo?'/'+total:''} ended</span>

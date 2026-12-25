@@ -37,13 +37,13 @@ export function Icon({name,size=18}:{name:string;size?:number}) {
 export function Dot({tone='green'}:{tone?:string}) {return <i aria-hidden="true" className={'dot '+tone}/>}
 export function Badge({status}:{status:Status | string}) {
   const names:Record<string,string>={skipped:'Skipped',cancelled:'Cancelled',success:'Succeeded',incomplete:'Incomplete',blocked:'Blocked',reused:'Reused',recovering:'Recovering',failed:'Failed',running:'Running',idle:'Idle',warning:'Warning',critical:'Critical',open:'Open',acknowledged:'Acknowledged',resolved:'Resolved'}
-  const colors:Record<string,string>={success:'green',incomplete:'amber',Incomplete:'amber',blocked:'red',reused:'cyan',recovering:'violet',failed:'red',running:'violet',warning:'amber',critical:'red',open:'amber',acknowledged:'violet',resolved:'green'}
+  const colors:Record<string,string>={success:'green',incomplete:'amber',Incomplete:'amber',blocked:'red',reused:'cyan',recovering:'operative',failed:'red',running:'operative',warning:'amber',critical:'red',open:'amber',acknowledged:'operative',resolved:'green'}
   return <span className={'badge '+(colors[status]||'neutral')}><Dot tone={colors[status]||'neutral'}/>{names[status]||status}</span>
 }
 export function Panel({title,sub,action,children,className=''}:{title:string;sub?:string;action?:ReactNode;children:ReactNode;className?:string}) {
   return <section className={'panel '+className}><header className="panel-head"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</header>{children}</section>
 }
-export function Empty({children='No data in this range.'}:{children?:ReactNode}) {return <div className="empty">{children}</div>}
+export function Empty({children='No data in this range.'}:{children?:ReactNode}) {return <div className="empty"><Icon name="layers" size={22}/><span>{children}</span></div>}
 export function Range({value,onChange}:{value:number;onChange:(n:number)=>void}) {
   return <label className="control"><Icon name="calendar" size={15}/><select aria-label="Time range" value={value} onChange={event=>onChange(+event.target.value)}><option value={15}>Last 15 minutes</option><option value={60}>Last 60 minutes</option><option value={1440}>Last 24 hours</option><option value={10080}>Last 7 days</option></select><Icon name="chevron" size={13}/></label>
 }
@@ -77,13 +77,13 @@ export function Chart({data,kind='activity'}:{data:Bucket[];kind?:'activity'|'co
       <defs><linearGradient id={id} x2="0" y2="1"><stop stopColor="var(--brand)" stopOpacity=".16"/><stop offset="1" stopColor="var(--brand)" stopOpacity=".015"/></linearGradient></defs>
       {[0,1,2,3,4].map(n=><g key={n}><path d={'M42 '+y(max*n/4)+'H688'} className="gridline"/><text x="5" y={y(max*n/4)+4}>{kind==='cost'?money(max*n/4):compact(Math.round(max*n/4))}</text></g>)}
       <path d={line+' L'+x(data.length-1)+',139 H'+x(0)+' Z'} fill={'url(#'+id+')'}/><path d={line} fill="none" stroke="var(--brand)" strokeWidth="2.4" vectorEffect="non-scaling-stroke"/>
-      {kind==='activity' && <path d={smooth(data.map((b,i)=>[x(i),y(b.failed)]))} fill="none" stroke="var(--red)" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>}
+      {kind==='activity' && <path d={smooth(data.map((b,i)=>[x(i),y(b.failed)]))} fill="none" stroke="var(--red)" strokeDasharray="5 3" strokeWidth="1.8" vectorEffect="non-scaling-stroke"/>}
       {[0,2,4,6,8,10,12].map(i=><text key={i} x={x(i-.5)} y="162" textAnchor="middle">{tick(i)}</text>)}
       {data.map((p,i)=><g key={p.time}>
 
         <rect x={x(i-.5)} y="10" width={646/data.length} height="134" fill="transparent" onPointerEnter={()=>setIndex(i)} onClick={()=>setIndex(i)}/>
       </g>)}
-      {index!==null&&<g pointerEvents="none"><path d={'M'+x(index)+' 20V139'} stroke="#71717a" strokeDasharray="3 4"/><circle cx={x(index)} cy={y(values[index])} r="4" fill="var(--brand)"/></g>}
+      {index!==null&&<g pointerEvents="none"><path d={'M'+x(index)+' 20V139'} stroke="var(--muted)" strokeDasharray="3 4"/><circle cx={x(index)} cy={y(values[index])} r="4" fill="var(--brand)"/></g>}
     </svg>
     {selected&&<div role="status" className="chart-tip">{fullTime(selected.time)} – {fullTime(boundary(index!+1))} · {kind==='activity'?`${selected.success} succeeded / ${selected.failed} failed`:kind==='cost'?money(selected.cost,6):number(selected.tokens)+' tokens'}</div>}
   </div>

@@ -266,7 +266,7 @@ export function Network({
                       }
                     }}
                   >
-                    <rect width="190" height="106" rx="12" />
+                    <rect width="190" height="106" rx="4" />
                     <path d="M0 37H190" stroke="var(--border)" />
                     <text className="node-index" x="175" y="26" textAnchor="end">
                       {String(i + 1).padStart(2, '0')}
@@ -316,11 +316,11 @@ export function Network({
                         stroke={
                           done
                             ? truncated
-                              ? '#f6ba69'
+                              ? 'var(--copper)'
                               : span.status !== 'success'
                                 ? 'var(--red)'
                                 : 'var(--green)'
-                            : '#ba95ff'
+                            : 'var(--brand)'
                         }
                         d="M14 92h162"
                       />

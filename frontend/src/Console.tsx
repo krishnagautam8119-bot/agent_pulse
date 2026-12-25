@@ -46,7 +46,7 @@ function getLocation() {
 export default function App({ person: initial }: { person?: Profile }) {
   const [person, setPerson] = useState(initial)
   const [route, setRoute] = useState(getLocation)
-  const [dark, setDark] = useState(() => localStorage.getItem(themeKey()) !== 'light')
+  const [dark, setDark] = useState(() => localStorage.getItem(themeKey()) === 'dark')
   function toggle() {
     localStorage.setItem(themeKey(), dark ? 'light' : 'dark')
     if (person) void profile({ dark: !dark }).catch(() => setNotice('Theme saved on this device only.'))
@@ -574,7 +574,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                 {session ? 'Dashboard' : 'Sign in'}
               </a>
             )}
-            {theme}
+            {!show && theme}
             <span className="system-state">
               <Dot tone={error ? 'red' : connected ? 'green' : 'amber'} />
               {error ? 'Degraded' : connected ? 'Connected' : 'Reconnecting'}
@@ -615,6 +615,7 @@ export default function App({ person: initial }: { person?: Profile }) {
               <p>{current[3]}</p>
             </div>
             <div className="page-actions">
+              {show && theme}
               {show ? (
                 <button
                   className="control"

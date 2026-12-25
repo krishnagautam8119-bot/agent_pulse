@@ -36,9 +36,14 @@ function Summary({rows}:{rows:Span[]}){
   const start=Math.min(...rows.map(r=>Date.parse(r.start_at)))
   const end=Math.max(...rows.map(r=>Date.parse(r.end_at||'')))
   const tokens=rows.some(r=>r.input_tokens==null||r.output_tokens==null)?null:rows.reduce((n,r)=>n+r.input_tokens!+r.output_tokens!,0)
+  const completed=rows.filter(r=>r.duration_ms!=null)
+  const longest=Math.max(1,...completed.map(r=>r.duration_ms!))
   return <div className="trace-name">
     <strong>{first.workflow_label||first.workflow_id}</strong>
     <small className="mono">{first.trace_id}{first.retry_of?' ↳ retry of '+first.retry_of:''}</small>
+    <span className="span-strip" aria-hidden="true">
+      {completed.slice(0,18).map(row=><i key={row.span_id} className={row.status} title={title(row.agent_id)+' · '+elapsed(row.duration_ms!)} style={{height:Math.max(2,22*row.duration_ms!/longest)}}/>)}
+    </span>
     <small>{fullTime(new Date(start).toISOString())} · {new Set(rows.map(r=>r.agent_id)).size} agents · {Number.isFinite(end)?elapsed(end-start):'—'} wall · {number(tokens)} tok</small>
   </div>
 }

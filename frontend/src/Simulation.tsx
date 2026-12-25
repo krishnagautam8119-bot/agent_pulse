@@ -13,9 +13,75 @@ import {
   AlertTriangle,
   ArrowRight,
   RefreshCw,
-  ChevronRight,
   Timer,
 } from 'lucide-react'
+const position = [
+  [87, 224],
+  [243, 140],
+  [399, 56],
+  [563, 166],
+  [407, 250],
+  [251, 334],
+]
+const routes = position
+  .slice(1)
+  .map(([x, y], i) => 'M' + position[i].join(' ') + ' L' + x + ' ' + y)
+function Hardware() {
+  return (
+    <svg aria-hidden="true" width="0" height="0" style={{ position: 'absolute' }}>
+      <defs>
+        <linearGradient id="graphite" x2="1" y2="0.85">
+          <stop stopColor="#585b56" />
+          <stop offset=".48" stopColor="#313530" />
+          <stop offset="1" stopColor="#171b18" />
+        </linearGradient>
+        <linearGradient id="edge">
+          <stop stopColor="#464945" />
+          <stop offset=".05" stopColor="#272926" />
+          <stop offset=".46" stopColor="#393c38" />
+          <stop offset=".51" stopColor="#161a17" />
+          <stop offset="1" stopColor="#242621" />
+        </linearGradient>
+        <linearGradient id="alloy">
+          <stop stopColor="#d1ccc1" />
+          <stop offset=".1" stopColor="#878982" />
+          <stop offset=".48" stopColor="#f4f3ee" />
+          <stop offset=".53" stopColor="#989991" />
+          <stop offset=".88" stopColor="#cbc9be" />
+          <stop offset="1" stopColor="#8d9089" />
+        </linearGradient>
+        <path
+          id="face"
+          d="M9 34L61 6Q70 1 79 6L131 34Q140 39 131 44L79 72Q70 77 61 72L9 44Q0 39 9 34Z"
+        />
+        <path id="base" d="M4.5 39V50Q4.5 53 9 56L61 84Q70 89 79 84L131 56Q135.5 53 135.5 50V39Z" />
+        <g id="module">
+          <use href="#base" y="9" fill="url(#edge)" />
+          <use href="#base" y="6" fill="url(#alloy)" />
+          <use href="#base" y="3" fill="#111511" />
+          <use href="#base" fill="url(#edge)" />
+          <use href="#face" fill="url(#graphite)" stroke="url(#alloy)" strokeWidth="1.2" />
+          <use
+            href="#face"
+            transform="translate(7 4) scale(.9)"
+            fill="none"
+            stroke="#ffffff"
+            strokeOpacity=".18"
+          />
+          <path d="M18 52l14 7.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+          {Array.from({ length: 9 }, (_, i) => (
+            <path
+              key={i}
+              d={`M${91 + i * 4} ${68 - i * 2.15}v5`}
+              stroke="#070b08"
+              strokeWidth="1.5"
+            />
+          ))}
+        </g>
+      </defs>
+    </svg>
+  )
+}
 const agents = [
   ['Router', Workflow, 'Set the release checklist as the objective.', 180],
   ['Research', ScanSearch, 'Gather the repository requirements.', 640],
@@ -33,7 +99,9 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
     if (box.current) observer.observe(box.current)
     return () => observer.disconnect()
   }, [])
-  const [step, set] = useState(4)
+  const [step, set] = useState(() =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches ? 4 : 0,
+  )
   const [play, toggle] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [pick, inspect] = useState<number>()
   const [visible, show] = useState(!document.hidden)
@@ -43,8 +111,8 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
     return () => document.removeEventListener('visibilitychange', update)
   }, [])
   useEffect(() => {
-    if (!play || !visible || !inView) return
-    const timer = setTimeout(() => set((step + 1) % delays.length), delays[step])
+    if (!play || !visible || !inView || step === 4) return
+    const timer = setTimeout(() => (step === 8 ? toggle(false) : set(step + 1)), delays[step])
     return () => clearTimeout(timer)
   }, [step, play, visible, inView])
   const failed = step === 4,
@@ -79,24 +147,64 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
       <div className="sim-head">
         <Workflow size={17} />
         <strong>Release pipeline</strong>
-        <span className="sim-tag">Simulation</span>
+        <span className="sim-tag">Demo</span>
         <button
           type="button"
-          aria-label={play ? 'Pause simulation' : 'Play simulation'}
-          title={play ? 'Pause' : 'Play'}
+          aria-label={play && !failed ? 'Pause simulation' : 'Play simulation'}
+          title={play && !failed ? 'Pause' : 'Play'}
           onClick={() => {
             inspect(undefined)
-            toggle(!play)
+            if (step === 4 || (step === 8 && !play)) jump(0)
+            else toggle(!play)
           }}
         >
-          {play ? <Pause /> : <Play />}
+          {play && !failed ? <Pause /> : <Play />}
         </button>
-        <button type="button" aria-label="Restart simulation" title="Restart" onClick={() => jump(0)}>
+        <button
+          type="button"
+          aria-label="Restart simulation"
+          title="Restart"
+          onClick={() => jump(0)}
+        >
           <RotateCcw />
         </button>
       </div>
       <div className="sim-map">
-        {agents.map(([name, Symbol, , ms], i) => {
+        <Hardware />
+        <svg className="routes" viewBox="0 0 650 445" aria-hidden="true">
+          <g fill="none" stroke="currentColor" strokeWidth=".8" opacity=".55">
+            <path d="M-20 166L87 224 M399 56L525 -12 M563 166L692 96 M251 334L50 445 M251 334L490 464 M407 250L680 397 M243 140L-40 -12" />
+            <path
+              strokeDasharray="2 5"
+              d="M-10 445L690 67 M0 10L664 368M87 224L345 364M175 0L650 257"
+            />
+          </g>
+          {routes.map((d, i) => (
+            <g key={d} className={i < active && !(failed && i >= 3) ? 'live' : ''}>
+              <path stroke="currentColor" strokeWidth="1.5" d={d} />
+              <path stroke="currentColor" strokeWidth=".6" transform="translate(0 5)" d={d} />
+              {i < active && (
+                <circle
+                  cx={(position[i][0] + position[i + 1][0]) / 2}
+                  cy={(position[i][1] + position[i + 1][1]) / 2}
+                  r="3"
+                  fill="currentColor"
+                />
+              )}
+              {play && !failed && i === active && (
+                <path
+                  className="pulse-line"
+                  pathLength="100"
+                  strokeDasharray="7 93"
+                  stroke="var(--accent2)"
+                  strokeWidth="3"
+                  d={d}
+                />
+              )}
+            </g>
+          ))}
+        </svg>
+        {agents.map(([name, Symbol, description, ms], i) => {
           const s = state(i)
           return (
             <button
@@ -104,15 +212,20 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
               key={name}
               data-state={s}
               aria-pressed={pick === i}
+              title={description + (i < active || s === 'Failed' ? ' · ' + ms + ' ms' : '')}
+              style={{ left: position[i][0] / 6.5 + '%', top: position[i][1] / 4.45 + '%' }}
               onClick={() => {
                 toggle(false)
                 inspect(pick === i ? undefined : i)
               }}
             >
-              <span>
-                <Symbol size={18} />
-                {name}
-              </span>
+              <svg viewBox="0 0 140 100" className="chip" aria-hidden="true">
+                <use href="#module" />
+                <g transform="matrix(1.12 .6 -1.12 .6 70 24)">
+                  <Symbol size={24} color="#fffdf4" strokeWidth={1.7} />
+                </g>
+              </svg>
+              <span>{name}</span>
               <small>
                 {s === 'Complete' ? (
                   <Check />
@@ -125,11 +238,6 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
                 )}
                 {s === 'Complete' ? ms + ' ms' : s}
               </small>
-              {i < 5 && (
-                <i>
-                  <ChevronRight size={14} />
-                </i>
-              )}
             </button>
           )
         })}
@@ -154,7 +262,7 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
         ))}
       </div>
       <div className="sim-foot">
-        <div aria-live={play ? 'off' : 'polite'}>
+        <div aria-live={play && !failed && !done ? 'off' : 'polite'}>
           <strong>
             {pick !== undefined
               ? agents[pick][0] + ' · ' + state(pick)
@@ -168,9 +276,10 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
           </strong>
           <p>
             {pick !== undefined
-              ? agents[pick][2]
+              ? agents[pick][2] +
+                (pick < active || state(pick) === 'Failed' ? ' · ' + agents[pick][3] + ' ms' : '')
               : failed
-                ? 'The model exceeded its time limit. The first three results are safe to reuse.'
+                ? '1,220 ms · 3 results available for reuse.'
                 : done
                   ? 'Verification passed. The report is ready.'
                   : agents[detail][2]}

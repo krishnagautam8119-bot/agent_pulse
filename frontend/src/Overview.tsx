@@ -131,7 +131,7 @@ export function Overview({
   })
   return (
     <>
-      <div className="health-line">
+      <div className="summary-line"><div className="health-line">
         <Dot tone={!live || needs ? 'amber' : m.total ? 'green' : 'neutral'} />
         <strong>
           {!live
@@ -150,6 +150,24 @@ export function Overview({
             Watch execution →
           </a>
         )}
+      </div>
+      <div className="ops-summary">
+        <a href="#agents">
+          <Icon name="agents" size={16} />
+          Active agents{' '}
+          <b>
+            {m.active} / {m.agents}
+          </b>
+        </a>
+        <a href="#incidents">
+          <Icon name="incidents" size={16} />
+          Span failure rate <b>{failureRate}</b>
+        </a>
+        <a href="#analytics">
+          <Icon name="clock" size={16} />
+          P95 latency <b>{elapsed(data.p95)}</b>
+        </a>
+      </div>
       </div>
       {!m.total && !runs.length && (
         <div className="onboard panel">
@@ -173,23 +191,6 @@ export function Overview({
           )}
         </div>
       )}
-      <div className="ops-summary">
-        <a href="#agents">
-          <Icon name="agents" size={16} />
-          Active agents{' '}
-          <b>
-            {m.active} / {m.agents}
-          </b>
-        </a>
-        <a href="#incidents">
-          <Icon name="incidents" size={16} />
-          Span failure rate <b>{failureRate}</b>
-        </a>
-        <a href="#analytics">
-          <Icon name="clock" size={16} />
-          P95 latency <b>{elapsed(data.p95)}</b>
-        </a>
-      </div>
       <Recovery env={data.environment} minutes={minutes} revision={revision} compact />
       <section className="headline" aria-label="Span metrics">
         {metrics.map(([key, label, value]) => {
@@ -229,7 +230,7 @@ export function Overview({
           action={
             <div className="legend">
               <span>
-                <Dot tone="violet" />
+                <Dot tone="operative" />
                 Succeeded
               </span>
               <span>

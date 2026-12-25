@@ -67,7 +67,7 @@ function Auth({ failure }: { failure: string }) {
           ? 'signup'
           : 'login',
   )
-  const [dark, theme] = useState(localStorage.getItem(themeKey()) !== 'light')
+  const [dark, theme] = useState(localStorage.getItem(themeKey()) === 'dark')
   const [busy, wait] = useState(false)
   const [error, fail] = useState(failure)
   const [message, note] = useState('')

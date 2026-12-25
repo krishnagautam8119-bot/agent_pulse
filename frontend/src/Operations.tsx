@@ -188,7 +188,7 @@ export function Copilot({env,minutes,traceId,diagnostic,workflows}:{workflows:Da
     <div className="chat" aria-busy={pending} role="log" aria-label="Diagnostic history">{messages.length?messages.map((m,i)=><div className="exchange" key={i}><p className="question">{m.question}</p><p className="answer"><Icon name="copilot" size={18}/><span>{m.answer||'Analyzing telemetry…'}</span></p>
       {m.answer&&<Copy value={m.answer} label="response"/>}
       {m.metrics&&<div className="evidence">
-        <p className="violet">{m.mode}</p>
+        <p className="operative">{m.mode}</p>
         {m.recovery&&<div className="impact-strip">{m.recovery.avoided!=null&&<div><small>Calls avoided</small><strong>{m.recovery.avoided}</strong></div>}<div><small>Successful retries</small><strong>{m.recovery.successes}</strong></div><div><small>Failed</small><strong>{m.recovery.failed}</strong></div><div><small>Incomplete after success</small><strong>{m.recovery.incomplete_outputs}</strong></div></div>}
         <strong>{m.context||'Selected range'} · {m.metrics.success+m.metrics.failed} spans ended · {m.metrics.failed} failed · {number(m.metrics.tokens)} reported tokens {env!=='local'&&money(m.metrics.cost,5)+' est.'}</strong>
         <div className="actions">{m.traces?.map(id=><a className="text-button" key={id} href={'#traces/'+encodeURIComponent(id)}>Trace {id}</a>)}</div>

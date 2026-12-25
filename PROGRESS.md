@@ -1,3 +1,15 @@
+# Quiet Luxury · 25 December 2026
+
+The active local branch is `feature/tracevilo-quiet-luxury`, based on `feature/tracevilo-redesign` at `9ce056105070de11546eb32ba6a14fe7f9e8f9b8`. Use `git log -1 --format=%H` and `git status --short --branch` to check the current state. Earlier redesign notes below are historical. Their branch, palette, screenshots and benchmark figures refer to earlier revisions.
+
+The marketing site and workspace now default to light and retain explicit preferences. Showcase follows the workspace theme. See docs/BRAND.md and docs/DESIGN.md. The local preview uses http://127.0.0.1:8716 and /console?demo#network/showcase. Run the browser and database tests in an isolated checkout using the procedure in HANDOVER.md with the current branch. Do not copy environment files or production data.
+
+Local run 20261225-082000 passed all 14 groups including 51 backend tests. The latest evidence, identity kit, and gallery are under `~/Documents/Codex/2026-12-25/read-handover-md-and-progress-md/outputs/Quiet`. Chrome and WebKit were exercised. Firefox could not open a test profile. Live authentication, paid inference, physical devices, production Web Vitals and manual assistive technology review remain unverified.
+
+To roll back locally with a clean tree, stop the preview, switch to `feature/tracevilo-redesign`, run `npm --prefix frontend ci` and `npm --prefix frontend run build`, then restart the local server. No database changes are involved.
+
+---
+
 # Tracevilo redesign checkpoint · 25 December 2026
 
 Local branch `feature/tracevilo-redesign` starts at `bd1177d`. Implementation commit `a7dfd390fcab30f18bb6afa0bad91a31bc73d273` contains the redesign. No remote changes, deployment, live database writes or Supabase changes.
