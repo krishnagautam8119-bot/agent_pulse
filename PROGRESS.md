@@ -24,3 +24,7 @@ To return to the original checkout with a clean working tree, switch to `feature
 ## Handover update
 
 The additional simulated 503 and Retry checks passed in both themes. Screenshots and assets were packaged and verified. See HANDOVER.md for the complete local resume procedure and remaining external release gates.
+
+## Follow-up after 2e56d41
+
+A local axe scan with mock identity found that the profile menu omitted the visible initials from its accessible name. The initials now lead the name, and the Settings shortcut targets a stable button ID. The workspace test covers both behaviors. The offline review now exposes all 144 captures, including loading, failure, recovery and signed-in states. The revised QA package is in the Codex output directory listed in HANDOVER.md. Hosted checks remain pending.

@@ -352,6 +352,7 @@ export function Account({
     [message, note] = useState(''),
     [busy, wait] = useState(false)
   const name = p.full_name || session?.user.email || 'Account'
+  const initials = name.slice(0, 2).toUpperCase()
   async function update(change: Partial<Profile>, action?: string) {
     wait(true)
     try {
@@ -374,7 +375,8 @@ export function Account({
   return (
     <div className="account">
       <button
-        aria-label="Profile menu"
+        id="profile-menu-trigger"
+        aria-label={`${initials} Profile menu`}
         aria-expanded={open}
         className="workspace-icon"
         onClick={() => {
@@ -382,7 +384,7 @@ export function Account({
           note('')
         }}
       >
-        {name.slice(0, 2).toUpperCase()}
+        {initials}
       </button>
       {open && (
         <div

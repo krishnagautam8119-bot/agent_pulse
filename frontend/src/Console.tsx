@@ -1094,7 +1094,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                       className="link"
                       onClick={() =>
                         document
-                          .querySelector<HTMLButtonElement>('[aria-label="Profile menu"]')
+                          .getElementById('profile-menu-trigger')
                           ?.click()
                       }
                     >

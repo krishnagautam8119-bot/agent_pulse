@@ -10,7 +10,7 @@ The requested local redesign is implemented. Remain on **feature/tracevilo-redes
 | Verified implementation, 53 changed files | a7dfd390fcab30f18bb6afa0bad91a31bc73d273 |
 | Local progress checkpoint immediately before this handover | 0a89c95eed96a5a3ea24ae03ec188966e82fe7c8 |
 
-The handover commit adds documentation only. Obtain its exact hash with `git log -1 --format=%H -- HANDOVER.md`. The release candidate code is a7dfd39. No remote branch was created or updated for the redesign.
+The original handover was 2e56d41. A follow-up fixed the profile button name and added regression coverage for the Settings shortcut. Use `git log -1 --format=%H` for the current checkpoint. No remote branch was created or updated for the redesign.
 
 **Local only.** Do not push, merge, deploy, touch hosted staging or production, modify Supabase, use live databases, expose credentials, buy a domain or make paid model calls. The earlier deployment authorization applied only to prior work. Do not source .env. Preserve existing changes. No domains or hosted environments are required.
 
@@ -41,7 +41,7 @@ EVIDENCE="$HOME/Documents/ChatGPT/AgentPulse/Tracevilo"
 cat "$EVIDENCE/QA.md"
 ```
 
-Expect the redesign branch, a clean tree and only handover/progress documentation after a7dfd39. If the tree has new changes, inspect and protect them. Do not reset. If another branch is selected and the tree is clean, return with `git switch feature/tracevilo-redesign`.
+Expect the redesign branch, a clean tree and the profile accessibility fix, regression test and checkpoint notes after a7dfd39. If the tree has new changes, inspect and protect them. Do not reset. If another branch is selected and the tree is clean, return with `git switch feature/tracevilo-redesign`.
 
 The current local preview is http://127.0.0.1:8716 and the guest entry is http://127.0.0.1:8716/console?demo#network/showcase . First check `curl -fsS http://127.0.0.1:8716/api/health`. If the preview has stopped, run the following in a dedicated terminal. Use another free loopback port if a different service occupies 8716.
 
@@ -90,3 +90,7 @@ Evidence directory on this Mac is `~/Documents/ChatGPT/AgentPulse/Tracevilo`. Op
 - Before a commercial release, check physical mobile devices and assistive technology, verify staging isolation, backups, restore, monitoring, SMTP, resource limits and provider billing controls. The service remains single-worker. Temporary simulation history is lost on restart. Review retention, incident ownership and support terms. No commercial launch approval.
 - The local redesign is ready for controlled staging review only after separate authorization. Do not assume previously hosted behavior proves this version.
 - Rollback with a clean working tree by stopping the preview, switching to feature/authentication, installing its frontend lockfile with npm ci and rebuilding. For a fixed baseline use `git switch --detach bd1177d`. Return to feature/tracevilo-redesign and rebuild to resume. No database rollback is needed.
+
+## Follow-up verification
+
+The signed-in fixture now checks the visible profile initials against the accessible name and opens the profile from Settings. The additional local axe scan covered all twelve signed-in routes in both themes using a mock identity. See the current QA package in `~/Documents/Codex/2026-12-25/read-handover-md-and-progress-md/outputs` for the latest results. The earlier evidence directory and performance figures above describe the original checkpoint.

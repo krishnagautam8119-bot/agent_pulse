@@ -129,7 +129,11 @@ def exercise(browser,origin):
         card.get_by_text('Response from '+name.lower()).wait_for()
     assert not recoveries
     page.reload()
-    page.get_by_label('Profile menu').click()
+    profile_button=page.get_by_role('button',name='MO Profile menu',exact=True)
+    profile_button.wait_for()
+    assert profile_button.inner_text()=='MO'
+    nav('settings')
+    click('Open account')
     page.get_by_text('Morgan Lee',exact=True).wait_for()
     click('Account settings')
     assert page.input_value('[name=provider]')=='claude'
