@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .answers import answer
+from . import providers, workflow_models
 from .ollama import InferenceError, Ollama
 from .store import AGENTS, Event, db, ingest, now, rows
 
@@ -56,7 +57,7 @@ def resume(conn, original):
         if not clean or (prior and prior[0] in ("length", "limit", "max_tokens")):
             raise HTTPException(409, "An upstream answer was incomplete. Launch a fresh run.")
         outputs[agent] = {"text": clean}
-    return source["task"], refs, outputs
+    return source["task"], refs, outputs, workflow_models.decode(source["model"])
 
 
 def interrupt_stale(conn):
@@ -76,10 +77,14 @@ class Local:
         self.client = Ollama()
         self.task = self.request = self.active = self.preview = None
         self.diagnosing = False
+        self.plan = None
 
     @property
     def busy(self):
         return bool(self.active or self.diagnosing)
+
+    def selection(self, agent):
+        return (self.plan or workflow_models.default_plan(self.client.model))[agent]
 
     def begin(self, conn, run, agent, refs, outputs, objective):
         index = ORDER.index(agent)
@@ -92,29 +97,32 @@ class Local:
                                                 metadata={"from": prior, "source": refs.get(prior, run)})))
         payload = {"task": objective, "upstream": {k: v["text"][:850] for k, v in outputs.items()}}
         messages.append(ingest(conn, event(run, agent, "start", parent=parent,
-                                            metadata={"input": payload, "model": self.client.model})))
+                                            metadata={"input": payload, **self.selection(agent)})))
         return payload, parent, messages
 
-    async def launch(self, objective="", original=None, key=None, failure=None):
+    async def launch(self, objective="", original=None, key=None, failure=None, plan=None):
+        plan = plan or workflow_models.default_plan(self.client.model)
         with db() as conn:
             if key:
                 prior = conn.execute("SELECT * FROM local_runs WHERE request_id=?", (key,)).fetchone()
                 if prior:
                     stored = conn.execute("SELECT config FROM fault_plans WHERE trace_id=?", (prior["trace_id"],)).fetchone()
-                    if objective != prior["task"] or (json.loads(stored[0]) if stored else None) != failure:
+                    if (objective != prior["task"] or (json.loads(stored[0]) if stored else None) != failure
+                            or prior["model"] != workflow_models.encode(plan)):
                         raise HTTPException(409, "Request ID already used.")
                     return prior["trace_id"]
             if self.busy:
                 raise HTTPException(409, "Local inference is already in use.")
             refs, outputs = {}, {}
             if original:
-                objective, refs, outputs = resume(conn, original)
+                objective, refs, outputs, plan = resume(conn, original)
+            self.plan = plan
             run = uuid4().hex[:16]
             agent = ORDER[len(outputs)]
             conn.execute("INSERT INTO workflows VALUES (?,?,?,?,?,?,?,?)",
-                         (run, objective[:90], "ollama", "local", now(), "running", original, agent if original else None))
+                         (run, objective[:90], "ollama" if workflow_models.provider_for(plan) == "ollama" else "managed-cloud", "local", now(), "running", original, agent if original else None))
             conn.execute("INSERT INTO local_runs VALUES (?,?,?,?,?)",
-                         (run, objective, self.client.model, key, json.dumps(refs)))
+                         (run, objective, workflow_models.encode(plan), key, json.dumps(refs)))
             if failure:
                 conn.execute("INSERT INTO fault_plans VALUES (?,?)", (run, json.dumps(failure)))
             messages = []
@@ -137,9 +145,31 @@ class Local:
             await self.task
 
     async def infer(self, agent, payload, stream, first):
-        if first:
-            await self.client.check()
-        return await self.client.chat(ROLES[agent]+RULE, payload, stream)
+        selection = self.selection(agent)
+        provider, model = selection["provider"], selection["model"]
+        if provider == "ollama":
+            # Check on first local step as cloud stages may precede it.
+            if first or (ORDER.index(agent) and self.selection(ORDER[ORDER.index(agent)-1])["provider"] != "ollama"):
+                await self.client.check()
+            return await self.client.chat(ROLES[agent]+RULE, payload, stream)
+        # Fixed server-side endpoints only. No user-provided URI or key.
+        try:
+            lock = providers.LOCKS[provider]
+            if lock.locked():
+                raise InferenceError("provider", "Provider is already running. Retry when it is free.")
+            async with lock:
+                raw, inputs, outputs = await asyncio.wait_for(
+                    providers.execute(provider, ROLES[agent]+RULE+"\n"+json.dumps(payload, ensure_ascii=False), model=model), 185)
+            clean = answer(raw, final=True)
+            if not clean:
+                raise InferenceError("invalid_output", "Provider returned no usable answer.")
+            return clean, {**({"prompt_eval_count": inputs} if inputs is not None else {}),
+                           **({"eval_count": outputs} if outputs is not None else {}),
+                           "stop_reason": "stop", "cloud_unpriced": True}
+        except providers.ProviderError as exc:
+            raise InferenceError("provider", str(exc)) from None
+        except asyncio.TimeoutError:
+            raise InferenceError("timeout", "Cloud provider timed out; billing may continue.") from None
 
     async def execute(self, run, original, objective, refs, outputs, payload, parent, failure):
         try:
@@ -179,11 +209,12 @@ class Local:
                     stats = getattr(exc, "stats", stats)
                     status, error, category = "failed", str(exc), exc.category
                 except Exception:
-                    status, error, category = "failed", "Unexpected local inference error.", "execution"
+                    status, error, category = "failed", "Unexpected managed model inference error.", "execution"
                 self.request = None
                 elapsed = round((perf_counter()-start)*1000)
                 self.preview = None
-                metadata = {"output": output, "category": category, "model": self.client.model, **stats}
+                metadata = {"output": output, "category": category, **self.selection(agent),
+                            "cloud_unpriced": self.selection(agent)["provider"] != "ollama", **stats}
                 if output is None:
                     metadata.pop("output")
                 finish = event(run, agent, "finish", status, parent=parent, duration_ms=elapsed,
@@ -194,7 +225,7 @@ class Local:
                     messages = [ingest(conn, finish)]
                     if terminal:
                         messages.append(ingest(conn, event(run, agent, "workflow", status, parent=parent,
-                                              metadata={"avoided": len(refs), "model": self.client.model})))
+                                              metadata={"avoided": len(refs), "model": workflow_models.encode(self.plan)})))
                         if original and status == "success":
                             conn.execute("""WITH RECURSIVE lineage(id) AS (
                                 SELECT ? UNION SELECT retry_of FROM workflows JOIN lineage ON workflows.id=lineage.id
@@ -210,4 +241,4 @@ class Local:
                 if terminal:
                     break
         finally:
-            self.active = self.task = self.preview = self.request = None
+            self.active = self.task = self.preview = self.request = self.plan = None

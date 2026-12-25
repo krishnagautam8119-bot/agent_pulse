@@ -18,7 +18,7 @@ import { AgentList, Workflows, Integrations } from './Workspace'
 import { Recovery } from './Recovery'
 import { TraceExport } from './Reports'
 import { guidedTask, type Failure } from './Local'
-import { Composer, Result, type Health, type Preview } from './Local'
+import { Composer, Result, type Health, type Preview, type ModelPlan } from './Local'
 import { Stage } from './Stage'
 import { Run } from './Run'
 import { useEffect, useRef, useState } from 'react'
@@ -396,11 +396,13 @@ export default function App({ person: initial }: { person?: Profile }) {
       setPending(false)
     }
   }
-  async function create(task: string, request_id: string, failure?: Failure) {
-    const result = await action('/local/launch', 'Local workflow submitted', {
+  async function create(task: string, request_id: string, failure?: Failure, agent_models?: ModelPlan, cloud_acknowledged?: boolean) {
+    const result = await action('/local/launch', 'Workflow submitted', {
       task,
       request_id,
       failure,
+      agent_models,
+      cloud_acknowledged,
     })
     if (result?.trace_id) {
       viewHistory('')
@@ -591,7 +593,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                 <option value="demo">Simulation</option>
                 {!guest && (
                   <>
-                    <option value="local">Local AI</option>
+                    <option value="local">{standalone ? "Local AI" : "Managed AI"}</option>
                     <option value="external">External telemetry</option>
                   </>
                 )}
@@ -649,7 +651,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                 </span>
                 <span>
                   {local
-                    ? 'LOCAL AI · OLLAMA'
+                    ? 'MANAGED AI WORKFLOWS'
                     : env === 'demo'
                       ? 'SIMULATION ENVIRONMENT'
                       : 'EXTERNAL TELEMETRY'}
@@ -712,7 +714,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                 </span>
                 <div>
                   <strong>
-                    {health?.model || 'Ollama'} ·{' '}
+                    {health?.models?.length ? health.models.length+' approved models' : health?.model || 'Ollama'} ·{' '}
                     {busy ? 'Executing' : health ? title(health.status) : 'Checking connection'}
                   </strong>
                   <small>
@@ -721,14 +723,14 @@ export default function App({ person: initial }: { person?: Profile }) {
                         ? 'Install the configured model with ollama pull'
                         : health && health.status !== 'ready'
                           ? 'Check the local Ollama service on port 11434'
-                          : 'Local inference · No external API charges')}
+                          : 'Select an approved model when launching a workflow. Cloud calls may incur charges.')}
                   </small>
                 </div>
               </div>
               {!active && show && (
                 <button
                   className="control guide"
-                  disabled={pending || health?.status !== 'ready'}
+                  disabled={pending || !(health?.local_ready??health?.status === 'ready')}
                   onClick={() =>
                     void create(guidedTask, crypto.randomUUID(), {
                       agent: 'coding',
@@ -1186,7 +1188,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                   <dt>Cost model</dt>
                   <dd>
                     {local
-                      ? 'No external API charges · operating costs excluded'
+                      ? 'Local calls exclude operating costs; cloud charges are unpriced'
                       : 'Estimated USD · provider billing unavailable'}
                   </dd>
                   <dt>API reference</dt>

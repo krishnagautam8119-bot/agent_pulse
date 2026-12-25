@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from .tasks import routes as task_routes
 from .providers import PROVIDERS
+from . import workflow_models
 from .recovery import recoveries, attach_recoveries
 from .local import Local, interrupt_stale, ORDER
 from .ollama import InferenceError
@@ -282,9 +283,10 @@ def trace(trace_id: str, environment: Environment = "demo"):
         if environment == "local":
             plan = conn.execute("SELECT config FROM fault_plans WHERE trace_id=?", (trace_id,)).fetchone()
             finishes = {e["span_id"]: e["metadata"] for e in events if e["event_type"] == "finish"}
+            starts = {e["span_id"]: e["metadata"] for e in events if e["event_type"] == "start"}
             for span in spans:
-                meta = finishes.get(span["span_id"], {})
-                span["inference"] = {k: v for k, v in meta.items() if k != "output"}
+                meta = finishes.get(span["span_id"], starts.get(span["span_id"], {}))
+                span["inference"] = {k: v for k, v in meta.items() if k not in ("input", "output")}
             # Retain the raw V3 records on disk. Suppress incomplete historical
             # text in the inspector, downstream input previews and trace export.
             if any(m.get("stop_reason") in ("length", "max_tokens", "limit") and "limit" not in m for m in finishes.values()):
@@ -358,48 +360,79 @@ class LocalLaunch(BaseModel):
     failure: Fault | None = None
     task: str = Field(min_length=1, max_length=1400)
     request_id: str | None = Field(default=None, min_length=1, max_length=80)
+    agent_models: dict[str, workflow_models.ModelChoice] | None = Field(default=None, max_length=6)
+    cloud_acknowledged: bool = False
 
 
 @app.get("/api/local/health")
 async def local_health():
-    authorize("ollama", False)
-    status = "ready"
+    runner = scope().local
+    local_allowed = True
     try:
-        await scope().local.client.check()
-    except InferenceError as exc:
-        status = exc.category
-    return dict(status=status, model=scope().local.client.model, active=scope().local.active, preview=scope().local.preview)
+        authorize("ollama", False)
+    except HTTPException:
+        local_allowed = False
+    status = "ready" if local_allowed else "unavailable"
+    if local_allowed:
+        try:
+            await runner.client.check()
+        except InferenceError as exc:
+            status = exc.category
+    choices = workflow_models.catalog(runner.client.model, status == "ready")
+    if not local_allowed and not choices:
+        raise HTTPException(403, "No approved managed workflow providers. Ask the owner to enable access.")
+    return dict(status="ready" if choices else status, local_ready=status == "ready",
+                model=runner.client.model, models=choices, active=runner.active, preview=runner.preview)
 
 
 @app.post("/api/local/launch", status_code=202)
 async def local_launch(body: LocalLaunch):
     if not body.task.strip():
         raise HTTPException(422, "Enter a task.")
-    authorize("ollama", True)
-    return {"trace_id": await scope().local.launch(body.task.strip(), key=body.request_id, failure=body.failure.model_dump() if body.failure else None)}
+    runner = scope().local
+    plan = None
+    if body.agent_models is not None:
+        plan = workflow_models.validate_plan(
+            {agent: choice.model_dump() for agent, choice in body.agent_models.items()},
+            runner.client.model, cloud_acknowledged=body.cloud_acknowledged)
+    authorize(workflow_models.provider_for(plan) if plan else "ollama", True)
+    return {"trace_id": await runner.launch(body.task.strip(), key=body.request_id,
+        failure=body.failure.model_dump() if body.failure else None, plan=plan)}
 
 
 @app.post("/api/local/retry/{trace_id}", status_code=202)
 async def local_retry(trace_id: str):
-    authorize("ollama", True)
-    return {"trace_id": await scope().local.launch(original=trace_id)}
+    runner = scope().local
+    with db() as conn:
+        row = conn.execute("SELECT model FROM local_runs WHERE trace_id=?", (trace_id,)).fetchone()
+    plan = workflow_models.decode(row["model"]) if row else None
+    if plan and row["model"].startswith(workflow_models.PREFIX):
+        workflow_models.validate_plan(plan, runner.client.model, cloud_acknowledged=True)
+    authorize(workflow_models.provider_for(plan) if plan else "ollama", True)
+    # Legacy local model tags are immutable too; changing model requires a fresh run.
+    if plan and not row["model"].startswith(workflow_models.PREFIX):
+        workflow_models.validate_plan(plan, runner.client.model)
+    return {"trace_id": await runner.launch(original=trace_id)}
 
 
 @app.post("/api/local/{trace_id}/cancel")
 async def local_cancel(trace_id: str):
-    authorize("ollama", False)
-    if scope().local.active != trace_id:
+    runner = scope().local
+    # The authenticated workspace already owns its active run. Allow it to
+    # stop billing even if provider permissions have since been withdrawn.
+    if runner.active != trace_id:
         raise HTTPException(409, "This workflow is no longer active.")
-    await scope().local.cancel()
+    await runner.cancel()
     return {"status": "cancelled"}
 
 
 @app.post("/api/local/{trace_id}/inject")
 async def local_inject(trace_id: str):
-    authorize("ollama", False)
-    if scope().local.active != trace_id or scope().local.injected:
+    runner = scope().local
+    authorize(workflow_models.provider_for(runner.plan) if runner.plan else "ollama", False)
+    if runner.active != trace_id or runner.injected:
         raise HTTPException(409, "No eligible active step.")
-    scope().local.injected = True
+    runner.injected = True
     return {"status": "queued"}
 
 
@@ -475,6 +508,8 @@ async def copilot(body: Question):
         if usage["missing"]:
             findings["token"] = "Token reports are incomplete. Inspect individual ended spans."
         findings["optimize"] = findings.get("token", "No token reports yet.") + " Check repeated context before trimming inputs."
+        if usage.get("cloud_unpriced"):
+            findings["optimize"] += " Cloud provider charges are unpriced; check provider billing."
         if usage["timed"]:
             findings["latency"] = usage["slowest"]
         else:

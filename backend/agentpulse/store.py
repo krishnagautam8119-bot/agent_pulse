@@ -154,8 +154,10 @@ def ingest(conn, event):
         if not isinstance(category, str) or category not in CAUSES:
             category = "execution"
         cause, action = CAUSES[category]
-        if event.environment == "local" and category == "invalid_output":
+        if event.environment == "local" and category == "invalid_output" and not event.metadata.get("cloud_unpriced"):
             cause, action = "Invalid or incomplete Ollama stream.", "Check model compatibility and retry."
+        if event.metadata.get("cloud_unpriced") and category == "provider":
+            cause, action = "Cloud provider request failed.", "Check provider status, model access and quota before retrying."
         conn.execute("INSERT OR IGNORE INTO incidents VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                      (f"{event.trace_id}:{event.span_id}:{category}", event.trace_id, event.span_id,
                       event.agent_id, ts, category, "warning" if category == "budget" else "critical",

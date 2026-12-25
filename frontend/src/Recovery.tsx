@@ -47,7 +47,7 @@ export function RecoveryPath({row:r}:{row:RecordRow}){
 export function Comparison({row:r}:{row:RecordRow}){
   const max=Math.max(1,r.baseline?.duration_ms||0,...r.chain.map(a=>a.duration_ms||0))
   return <div className="compare">
-    <div className="readout"><strong>{title(r.agent)} · {r.model||'Simulation'}</strong>
+    <div className="readout"><strong>{title(r.agent)} · {r.model?.startsWith('workflow-plan:v1:')?'Saved per-agent model plan':r.model||'Simulation'}</strong>
       {r.avoided!=null&&<b className="operative">{r.avoided} of {order.length} calls avoided during retry</b>}
       <span>{elapsed(r.work_ms)} combined execution</span><span>{elapsed(r.end_to_end_ms)} incl. waits</span>
       <span>{usage(r)} tokens across attempts</span></div>

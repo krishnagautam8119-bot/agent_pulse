@@ -1563,3 +1563,12 @@ dialog {
 .chart .chart-tip {
   max-width: min(96%, 520px);
 }
+
+/* Managed model selection, scoped to the workflow composer. */
+.composer .model-config{min-width:0;border:1px solid var(--border);border-radius:12px;padding:14px;margin:12px 0;display:grid;gap:12px}
+.composer .model-config legend{font-weight:600;padding:0 6px}
+.composer .model-config select{display:block;max-width:100%;width:100%;padding:10px;border:1px solid var(--border);background:var(--canvas);color:inherit;border-radius:6px;margin-top:6px}
+.composer .agent-model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.composer .cloud-ack{display:flex;align-items:flex-start;gap:10px;font-size:.85rem}
+.composer .cloud-ack input{width:16px;height:16px;flex:none;margin-top:3px}
+@media(max-width:540px){.composer .agent-model-grid{grid-template-columns:1fr}}

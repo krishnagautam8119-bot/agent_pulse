@@ -74,6 +74,17 @@ try {
   const {Composer}=await load('Local.tsx')
   const dialog=render(h(Composer,{health:{model:'qwen3:4b',status:'ready'}}))
   for(const label of ['No failure','Coding','Reporting','Timeout','Execution error'])assert.ok(dialog.includes(label))
+  const managed=render(h(Composer,{health:{model:'qwen3:4b',status:'ready',models:[
+    {provider:'gemini',model:'gemini-test'},{provider:'claude',model:'claude-test'}]}}))
+  for(const label of ['Same model for all agents','Different model per agent','Gemini · gemini-test','Claude · claude-test','may incur charges'])assert.ok(managed.includes(label))
+  const unavailable=render(h(Composer,{health:{model:'qwen3:4b',status:'unavailable',models:[]}}))
+  assert.match(unavailable,/No configured model available/)
+  assert.match(unavailable,/disabled="">.*Launch workflow/s)
+  const unpriced=render(h(LocalAnalytics,{data:{inference:{prompt:20,generated:10,timed:2,duration:1000,speed:null,cloud_unpriced:2},
+    p50:500,p95:500,metrics:{tokens:30},by_agent:[],by_workflow:[],series:[]}}))
+  assert.match(unpriced,/Unpriced/)
+  assert.doesNotMatch(unpriced,/\$0/)
+
   assert.match(render(h(Markdown,{text:'# Plan\n- **ship**\n<script>alert(1)</script>'})),/<h3>Plan<\/h3><ul><li><strong>ship<\/strong><\/li><\/ul><p>&lt;script&gt;/)
   const report={...trace,spans:[{...final,trace_id:'new',workflow_id:'workflow',inference:{stop_reason:'stop'}}]}
   assert.match(reportText(report,'demo'),/Workflow: workflow[\s\S]*Trace: new[\s\S]*Completed: 1970/)

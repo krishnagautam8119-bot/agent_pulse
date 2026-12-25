@@ -105,7 +105,7 @@ export function Overview({
         : data.environment === 'external'
           ? 'Reported estimates'
           : 'Simulated cost',
-      money(m.cost),
+      data.inference?.cloud_unpriced ? "Unpriced" : money(m.cost),
     ],
   ] as const
   const completed = m.success + m.failed
@@ -209,7 +209,7 @@ export function Overview({
                   value
                 )}
               </b>
-              {(key === 'tokens' || key === 'cost' || key === 'total') && (
+              {(key === 'tokens' || (key === 'cost' && !data.inference?.cloud_unpriced) || key === 'total') && (
                 <Spark
                   values={data.series.map((b) => (key === 'total' ? b.success + b.failed : b[key]))}
                 />

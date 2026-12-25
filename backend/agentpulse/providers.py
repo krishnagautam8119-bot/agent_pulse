@@ -1,5 +1,6 @@
 """Fixed provider endpoints. Keys and model choices stay on the server."""
 import os
+import asyncio
 import httpx
 
 # name, credential, endpoint, default model (effort for Perplexity)
@@ -9,6 +10,9 @@ PROVIDERS = {
     "perplexity": ("Perplexity", "PERPLEXITY_API_KEY", "https://api.perplexity.ai/v1/agent", "fast"),
     "grok": ("Grok", "XAI_API_KEY", "https://api.grok.com/v1/responses", "grok-4.7"),
 }
+
+
+LOCKS = {slug: asyncio.Lock() for slug in PROVIDERS}
 
 
 class ProviderError(Exception):
@@ -27,10 +31,10 @@ def configuration(slug):
     return "Configured"
 
 
-def request_data(slug, task):
+def request_data(slug, task, model=None):
     _, variable, endpoint, _ = PROVIDERS[slug]
     key = os.environ[variable].strip()
-    model = model_for(slug)
+    model = model or model_for(slug)
     if slug == "claude":
         headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
         body = {"model": model, "max_tokens": 4096, "messages": [{"role": "user", "content": task}]}
@@ -47,7 +51,7 @@ def request_data(slug, task):
     return endpoint, headers, body
 
 
-def parse(slug, data):
+def parse(slug, data, *, missing=0):
     if data.get("status", "completed") != "completed" or data.get("stop_reason") in ("max_tokens", "refusal"):
         raise ProviderError("Incomplete or declined response. Try a shorter or different task.")
     usage = data.get("usage") or {}
@@ -66,12 +70,12 @@ def parse(slug, data):
             value = usage.get(field)
             if type(value) is int and 0 <= value <= 10**9:
                 return value
-        return 0
+        return missing
     return answer, count("input", "prompt_tokens"), count("output", "completion_tokens")
 
 
-async def execute(slug, task):
-    url, headers, body = request_data(slug, task)
+async def execute(slug, task, model=None):
+    url, headers, body = request_data(slug, task, model)
     try:
         async with httpx.AsyncClient(timeout=150, trust_env=False) as client:
             response = await client.post(url, headers=headers, json=body)
@@ -83,4 +87,4 @@ async def execute(slug, task):
         reason = {401: "Check API key.", 403: "Check model access.", 429: "Check quota or rate limit.",
                   400: "Check model and request settings.", 404: "Check model availability."}
         raise ProviderError(f"HTTP {response.status_code}. "+reason.get(response.status_code, "Provider request failed."))
-    return parse(slug, response.json())
+    return parse(slug, response.json(), missing=None if model is not None else 0)

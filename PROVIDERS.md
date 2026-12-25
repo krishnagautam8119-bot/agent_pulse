@@ -32,6 +32,43 @@ The script also accepts exported variables. For example, to override the default
 2. Run a short task like “Reply with the word ready.” Each click sends your prompt to one selected provider and may incur charges. Perplexity can use web search. Avoid sensitive data.
 3. Keep the card open for the answer. For the saved record, switch to External telemetry and open Traces. Look for the matching trace ID. The dashboard stores timings, status, reported token counts and sanitized errors. Missing usage is represented by zero in storage and a dash on the card. Cost is unpriced. Prompts and answers are not saved to SQLite by these routes.
 
-Each card runs an independent task. These providers do not replace the six Ollama stages. A single backend worker permits one concurrent request per provider. The UI waits for the final answer. A timeout does not guarantee the provider stopped billing.
+Each integration card runs an independent task. Managed workflows can optionally select the operator-approved Gemini, Claude or Grok model for any of the six stages (see below). A single backend worker permits one concurrent request per provider. The UI waits for the final answer. A timeout does not guarantee the provider stopped billing.
 
 The mock tests need no credentials. Run `.venv/bin/python -m unittest discover -s tests`.
+
+## Managed workflows: choose a model for each agent
+
+The signed-in console exposes **Managed AI → New workflow** (the standalone
+console retains the Local AI label). Add your task, select the same model for all
+six roles or choose an individual provider/model per role, acknowledge cloud
+charges if applicable, then launch. Only approved, configured models appear.
+No new database migration is required: an immutable canonical model plan is
+stored in the existing private workflow record, and each span identifies the
+provider and requested model. Selective retry reuses upstream outputs and keeps
+the original model assignments. A revoked provider or model blocks a new
+attempt instead of silently substituting a model.
+
+**Cloud managed execution is disabled by default.** If the workspace owner
+accepts up to six billable sequential model calls per launched workflow, set
+`AGENTPULSE_MANAGED_CLOUD=1` on the backend. Existing
+`AGENTPULSE_ALLOWED_USERS`, `AGENTPULSE_PROVIDERS`, and daily launch limits
+still apply. Configure provider-side spending caps. Explicitly enabled provider
+credentials remain server-side in existing secret variables; the UI does not
+accept or disclose API keys. Gemini, Claude and Grok use their configured
+default model IDs; optional `GEMINI_WORKFLOW_MODELS`,
+`CLAUDE_WORKFLOW_MODELS`, and `GROK_WORKFLOW_MODELS` accept comma-separated
+additional operator-approved model IDs. Ollama uses the configured, installed
+local model. Codex CLI and Perplexity retain their independently launched
+integrations; they are not managed model choices.
+
+The launch quota counts attempts, not individual provider calls or dollars.
+Cloud pricing is unpriced in telemetry, not zero; missing token reports remain
+unknown. External billing may continue after cancellation or timeout. Cloud
+responses are task data and may be sent to subsequent selected providers as
+bounded handoffs; avoid secrets and personal data. No provider is invoked by
+the guest simulation. Run the offline mock regression suite before deploying:
+
+```sh
+.venv/bin/python -m unittest tests.test_workflow_models -v
+npm --prefix frontend run build
+```

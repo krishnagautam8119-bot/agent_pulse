@@ -22,7 +22,7 @@ def routes(telemetry, slug):
 
 
     router = APIRouter(prefix="/api/"+slug)
-    lock = asyncio.Lock()
+    lock = asyncio.Lock() if is_codex else providers.LOCKS[slug]
 
     @router.get("/health")
     async def health():

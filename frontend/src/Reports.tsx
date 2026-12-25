@@ -15,7 +15,7 @@ export function download(name:string,type:string,content:string){
 
 export function reportText(trace:Trace,text:string){
   const last=trace.spans.at(-1)!
-  return ['# '+brand.name+' · Local AI report','','Generated output · task fulfillment unvalidated','', 'Workflow: '+last.workflow_id,'Trace: '+last.trace_id,
+  return ['# '+brand.name+' · Managed AI report','','Generated output · task fulfillment unvalidated','', 'Workflow: '+last.workflow_id,'Trace: '+last.trace_id,
     'Started: '+trace.spans[0].start_at,'Completed: '+last.end_at,'','---','',text,''].join('\n')
 }
 

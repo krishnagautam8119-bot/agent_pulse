@@ -147,6 +147,8 @@ def diagnose(data, question, trace=None):
     if "latency" in question and agents:
         agent = max(agents, key=lambda a: a["latency"] / a["count"])
         return f"{name(agent)} has the highest mean span latency at {agent['latency'] / agent['count']:,.0f} ms across {agent['count']} completed spans. Inspect its slow spans in Traces."
+    if any(word in question for word in ("optimize", "cost", "budget")) and data.get("inference", {}).get("cloud_unpriced"):
+        return "Cloud provider charges are not available for this range. Inspect reported tokens and provider billing."
     if any(word in question for word in ("optimize", "cost", "budget")) and agents:
         agent = agents[0]
         return f"{name(agent)} accounts for ${agent['cost']:.3f} of estimated cost across {agent['count']} completed spans. Start by reducing repeated context and setting output token limits on that agent."
@@ -159,16 +161,21 @@ def diagnose(data, question, trace=None):
 def local_summary(conn, spans, trace, start):
     ended = [s for s in spans if s["end_at"] and s["status"] != "cancelled"]
     ids = {(s["trace_id"], s["span_id"]) for s in ended}
+    span_ids = {(s["trace_id"], s["span_id"]) for s in spans}
     query = "SELECT payload FROM telemetry WHERE environment='local' AND "
     where = "trace_id=?" if trace else "timestamp>=?"
     longest = max((s for s in ended if s["duration_ms"] is not None),
                   key=lambda s: s["duration_ms"], default=None)
     slowest = ""
     generated = nanos = 0
+    cloud_spans = set()
     for row in conn.execute(query+where, (trace or start.isoformat(),)):
         e = json.loads(row[0])
         meta = e["metadata"]
-        if e["event_type"] != "finish" or (e["trace_id"], e["span_id"]) not in ids:
+        span_key = (e["trace_id"], e["span_id"])
+        if span_key in span_ids and (meta.get("cloud_unpriced") or (e["event_type"] == "start" and meta.get("provider") not in (None,"ollama"))):
+            cloud_spans.add(span_key)
+        if e["event_type"] != "finish" or span_key not in ids:
             continue
         if longest and e["span_id"] == longest["span_id"]:
             slowest = f'{e["agent_id"]} was slowest at {longest["duration_ms"]} ms in {e["trace_id"]}.'
@@ -180,7 +187,7 @@ def local_summary(conn, spans, trace, start):
         if meta.get("eval_duration") and "eval_count" in meta:
             generated += meta["eval_count"]
             nanos += meta["eval_duration"]
-    return dict(slowest=slowest, slowest_trace=longest["trace_id"] if longest else None,
+    return dict(cloud_unpriced=len(cloud_spans), slowest=slowest, slowest_trace=longest["trace_id"] if longest else None,
                 prompt=sum(s["input_tokens"] or 0 for s in ended),
                 generated=sum(s["output_tokens"] or 0 for s in ended),
                 missing=sum(s["input_tokens"] is None or s["output_tokens"] is None for s in ended),
