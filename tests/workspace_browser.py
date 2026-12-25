@@ -216,7 +216,7 @@ def exercise(browser,origin):
     issues=[]
     routes=page.locator('aside nav a').evaluate_all("items=>items.map(a=>a.hash)")
     assert len(routes)==12
-    for width,height in [(375,812),(390,844),(768,1024),(1024,768),(1280,800),(1440,900),(1920,1080)]:
+    for width,height in [(320,700),(360,800),(375,812),(390,844),(414,896),(1366,768),(1536,864),(768,1024),(1024,768),(1280,800),(1440,900),(1920,1080)]:
         page.set_viewport_size({'width':width,'height':height})
         for route_name in routes:
             page.evaluate('h=>location.hash=h',route_name)

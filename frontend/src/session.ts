@@ -20,8 +20,29 @@ export let recovery = false
 const expired =
   'This link expired or was already used. Request a new link and use the latest email.'
 
+export class ConfigurationError extends Error {}
+
+async function loadConfiguration() {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 15000)
+  try {
+    const response = await fetch('/api/config', { signal: controller.signal })
+    if (response.ok) {
+      const config = await response.json()
+      if (typeof config?.standalone === 'boolean' &&
+          (config.standalone || (typeof config.url === 'string' && typeof config.key === 'string')))
+        return config
+    }
+  } catch {
+    // Never show a raw network error or response body on the login page.
+  } finally {
+    window.clearTimeout(timer)
+  }
+  throw new ConfigurationError('Could not load Tracevilo. Check your connection and try again.')
+}
+
 export async function init(update: () => void) {
-  const config = await fetch('/api/config').then((r) => r.json())
+  const config = await loadConfiguration()
   standalone = config.standalone
   if (!standalone && config.url && config.key) {
     // Keep the existing Supabase storage namespace. Public pages without a

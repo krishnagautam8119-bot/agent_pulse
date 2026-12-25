@@ -4,6 +4,7 @@ import { useState, useEffect, type FormEvent, type ReactNode } from 'react'
 import { Brand, ThemeButton } from './navigation'
 import {
   client,
+  ConfigurationError,
   recovery,
   init,
   session,
@@ -257,6 +258,7 @@ function Auth({ failure }: { failure: string }) {
 }
 
 export function Gate({ children }: { children: (p?: Profile) => ReactNode }) {
+  const [unavailable, setUnavailable] = useState(false)
   const [ready, set] = useState(false),
     [error, fail] = useState(''),
     [person, save] = useState<Profile>()
@@ -309,6 +311,11 @@ export function Gate({ children }: { children: (p?: Profile) => ReactNode }) {
         }
       })
       .catch((e) => {
+        if (e instanceof ConfigurationError) {
+          setUnavailable(true)
+          fail(e.message)
+          return
+        }
         if (path === '/' && !session) history.replaceState(null, '', '/signin')
         fail(e.message)
       })
@@ -318,6 +325,13 @@ export function Gate({ children }: { children: (p?: Profile) => ReactNode }) {
     return (
       <div className="gate" role="status">
         Opening {brand.name}…
+      </div>
+    )
+  if (unavailable)
+    return (
+      <div className="gate" role="alert">
+        {error}
+        <button onClick={() => location.reload()}>Retry</button>
       </div>
     )
   if (!standalone && !guest && location.pathname !== '/') {

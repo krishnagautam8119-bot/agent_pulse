@@ -31,6 +31,11 @@ def run():
         def route(r):
             path=r.request.url
             if '/api/config' in path:
+                failure = state.pop('config_failure', None)
+                if failure == 'offline':
+                    return r.abort('internetdisconnected')
+                if failure:
+                    return r.fulfill(status=503 if failure == 'unavailable' else 200, json={})
                 return r.fulfill(json=dict(standalone=False,url=origin,key='sb_publishable_mock'))
             if '/api/profile' in path:
                 if state.pop('expire',False):
@@ -69,6 +74,16 @@ def run():
         def click(text):
             page.get_by_text(text,exact=True).first.click()
         page.emulate_media(reduced_motion='reduce')
+        for failure in ('offline', 'unavailable', 'malformed'):
+            page.goto('about:blank')
+            state['config_failure'] = failure
+            page.goto(origin+'/console#traces')
+            page.get_by_text('Could not load Tracevilo.', exact=False).wait_for()
+            assert not page.locator('form').count()
+            page.get_by_role('button', name='Retry', exact=True).click()
+            page.get_by_text('Welcome back', exact=True).wait_for()
+            assert page.url == origin+'/console#traces'
+        print('PASS offline, 503 and malformed configuration recovery with deep link')
         page.goto(origin)
         page.get_by_text('Retry from Coding', exact=True).wait_for()
         assert 'Tracevilo' in page.title()
