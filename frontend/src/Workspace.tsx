@@ -1,3 +1,4 @@
+import {brand} from './brand'
 import {Provider} from "./Provider"
 import {standalone} from './session'
 import {useState} from 'react'
@@ -40,7 +41,7 @@ export function Workflows({data,inspect}:{data:Data;inspect?:(id:string)=>void})
       <thead><tr><th>Workflow</th><th>Outcome</th><th>Started</th><th>Reported tokens</th>{inspect&&<th>Agent time</th>}{inspect&&<th>Inspect</th>}</tr></thead>
       <tbody>{rows.slice(0,inspect?limit:6).map(w=>{
         const stats=totals.get(w.id)
-        return <tr key={w.id}><td><a className="task-link" href={'#traces/'+encodeURIComponent(w.trace_id)}>{w.label}</a><small className="mono">{w.retry_of?'↳ Retry · ':''}{w.trace_id}</small></td><td><Badge status={outcome(w)}/></td><td>{fullTime(w.created_at)}</td><td>{stats?number(stats.tokens):'—'}</td>
+        return <tr key={w.id}><td><a className="task-link" href={'#traces/'+encodeURIComponent(w.trace_id)}>{w.label}</a>{inspect&&<details className="run-details"><summary>Execution details</summary><p>Scenario · {w.scenario||w.environment}</p><p>{stats?stats.count+' spans · '+stats.failed+' failed':'No ended spans'}</p><a className="link" href={'#traces/'+encodeURIComponent(w.trace_id)}>View waterfall →</a></details>}<small className="mono">{w.retry_of?'↳ Retry · ':''}{w.trace_id}</small></td><td><Badge status={outcome(w)}/></td><td>{fullTime(w.created_at)}</td><td>{stats?number(stats.tokens):'—'}</td>
           {inspect&&<td>{stats?elapsed(stats.latency):'—'}</td>}{inspect&&<td><div className="actions"><button className="link" onClick={()=>inspect(w.trace_id)}>Network</button><a className="link" href={'#replay/'+encodeURIComponent(w.trace_id)}>Replay</a></div></td>}
         </tr>
       })}</tbody>
@@ -55,7 +56,7 @@ export function Integrations({preferred}:{preferred?:string}){
      {!standalone&&<div className="panel detail-body" style={{gridColumn:'1 / -1'}}><strong>Connect a provider</strong><p>Real runs require workspace owner approval. Check configuration before sending a task. Completed cloud runs appear in External telemetry. Use Simulation to practice without API charges.</p></div>}
      {['Codex','Gemini','Claude','Perplexity','Grok'].sort((a,b)=>Number(b.toLowerCase()===preferred)-Number(a.toLowerCase()===preferred)).map(name=><Provider key={name} name={name}/>)}
     <Panel title="Ollama" sub="Local AI · loopback only" action={<span>Choose Local AI to check the model</span>}>
-      <div className="inset"><p>Ollama must run on the AgentPulse server. Ask the operator to install the model, then select Local AI.</p><Copy value="ollama pull qwen3:4b" label="model command"/><pre>ollama pull qwen3:4b{'\n'}ollama list</pre>Use AGENTPULSE_MODEL in .env to choose another installed local tag. Restart AgentPulse after changing it.</div>
+      <div className="inset"><p>Ollama must run on the {brand.name} server. Ask the operator to install the model, then select Local AI.</p><Copy value="ollama pull qwen3:4b" label="model command"/><pre>ollama pull qwen3:4b{'\n'}ollama list</pre>Use AGENTPULSE_MODEL in .env to choose another installed local tag. Restart {brand.name} after changing it.</div>
     </Panel>
     <Panel title="Python SDK" sub="External telemetry · HTTP" action={<a href="/docs" className="link">API reference →</a>}>
       <div className="inset"><p>This example writes a synthetic trace to your selected server. Run it from the project root. { !standalone && 'First supply your short-lived user access token through AGENTPULSE_ACCESS_TOKEN in the sending process. Never use a provider key.' } Open External telemetry → Traces to inspect the events.</p><Copy value={command} label="example command"/><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{command}</pre><dl><dt>Ingest</dt><dd>POST {location.origin}/api/telemetry</dd><dt>Stream</dt><dd>{location.protocol==='https:'?'wss':'ws'}://{location.host}/ws</dd></dl></div>

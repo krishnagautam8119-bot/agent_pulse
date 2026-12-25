@@ -1,8 +1,8 @@
-# Presenting AgentPulse V6
+# Presenting Tracevilo
 
 ## Before the doors open
 
-1. Verify `ollama list` and run `.venv/bin/python -m scripts.verify_local` with AgentPulse idle. Note the real durations. Start the app and choose Local AI.
+1. Verify `ollama list` and run `.venv/bin/python -m scripts.verify_local` with Tracevilo idle. Note the real durations. Start the app and choose Local AI.
 2. Run this exact task once with **No failure** to create a comparable full trace.
 
    > Design a release checklist for a two-person startup. Include three acceptance criteria.
@@ -14,7 +14,7 @@
 
 **0–15 seconds · Show the network**
 
-“Imagine six AI agents preparing a software release. Three have finished, then Coding fails. Do we pay for all that work again? AgentPulse lets us see what happened and decide exactly where execution should resume.”
+“Imagine six AI agents preparing a software release. Three have finished, then Coding fails. Do we pay for all that work again? Tracevilo lets us see what happened and decide exactly where execution should resume.”
 
 **15–35 seconds · Launch the guided run**
 

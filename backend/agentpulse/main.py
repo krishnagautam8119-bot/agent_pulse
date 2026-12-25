@@ -136,7 +136,7 @@ async def lifespan(app):
     await demo.stop()
 
 
-app = FastAPI(title="AgentPulse", version="6.0", lifespan=lifespan)
+app = FastAPI(title="Tracevilo", version="6.0", lifespan=lifespan)
 
 def same_origin(headers):
     origin = headers.get("origin")

@@ -2,7 +2,7 @@
 
 **What is the product in one sentence?**
 
-AgentPulse shows how a multi-agent workflow executed and lets the operator resume a failed step with previously recorded inputs.
+Tracevilo shows how a multi-agent workflow executed and lets the operator resume a failed step with previously recorded inputs.
 
 **How do orchestration, observability and recovery differ?**
 

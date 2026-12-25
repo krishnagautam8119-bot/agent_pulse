@@ -68,7 +68,27 @@ def run():
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), page.url
         def click(text):
             page.get_by_text(text,exact=True).first.click()
-        for width in (375,390,768,1024,1920,1440):
+        page.emulate_media(reduced_motion='reduce')
+        page.goto(origin)
+        page.get_by_text('Retry from Coding', exact=True).wait_for()
+        assert 'Tracevilo' in page.title()
+        assert page.locator('html').get_attribute('data-theme') == 'dark'
+        assert page.get_by_label('Play simulation').count() == 1
+        for section in ('Product', 'Features', 'Integrations', 'Documentation'):
+            page.get_by_role('button', name=section, exact=True).click()
+            assert page.evaluate('document.activeElement.id') == section
+        page.get_by_label('Use light theme').click()
+        page.reload()
+        page.get_by_label('Use dark theme').wait_for()
+        page.get_by_label('Use dark theme').click()
+        click('Retry from Coding')
+        page.get_by_text('Recovered · 3 results reused', exact=True).wait_for(timeout=7000)
+        assert page.locator('button[data-state=Reused]').count() == 3
+        page.get_by_label('Pause simulation').click()
+        assert page.get_by_role('link', name='Launch Interactive Demo').get_attribute('href') == '/console?demo#network/showcase'
+        page.emulate_media(reduced_motion='no-preference')
+        print('PASS brand, navigation, reduced motion, theme persistence and selective recovery preview')
+        for width in (375,390,768,1024,1280,1920,1440):
             page.set_viewport_size({'width':width,'height':850})
             page.goto(origin)
             page.get_by_text('Sign In',exact=True).wait_for()
@@ -186,6 +206,11 @@ def run():
         page.get_by_text('Exit showcase',exact=True).wait_for()
         click('Exit showcase')
         assert page.locator('[aria-label="Environment"] option').count()==1
+        page.get_by_role('button', name='Hide inspector').click()
+        assert not page.locator('.inspector').count()
+        page.get_by_role('button', name='Center Research', exact=True).click()
+        page.locator('.inspector h2',has_text='Research').wait_for()
+        page.get_by_label('Fit to view').click()
         page.get_by_label('Demo scenario').select_option('success')
         click('Launch Workflow')
         click('Inject Failure')

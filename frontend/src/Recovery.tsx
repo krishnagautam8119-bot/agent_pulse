@@ -77,7 +77,10 @@ export function Recovery({env,minutes,revision,id,compact=false}:{compact?:boole
   const {items,successes,completed}=data
   if(compact)return <a className="recovery-line" href="#recovery"><strong>↳ Selective recovery</strong>
     {items.length?<span>{successes} / {completed} executions succeeded · {data.complete_outputs??'Unknown'} untruncated outputs{env==='local'?' · '+(items.every(r=>r.avoided!=null)?items.reduce((n,r)=>n+r.avoided!,0):'Unknown')+' calls avoided':''}</span>:<span>No retries in range</span>}<span className="link">View recovery →</span></a>
-  if(!items.length)return <Panel title="No retries in this range"><Empty>Open Agent Network and retry a failed workflow to compare attempts.</Empty></Panel>
+  if(!items.length)return <Panel title="No retries in this range"><div className="recovery-start">
+      <ol>{['Inspect the failed step','Retry the workflow','Compare both attempts'].map((label,index)=><li key={label}><b>0{index+1}</b>{label}</li>)}</ol>
+      <p>{env==='demo'?'Launch a workflow, inject a failure while it runs and choose Retry. The simulation shows the two attempts here.':'Open Agent Network and retry a failed workflow to compare attempts.'}</p>
+      <a className="link" href="#network">Open Agent Network →</a></div></Panel>
   const save=()=>download('recovery-'+env+'-'+items[0].retry.id+'.csv','text/csv',csv(items,env))
   const exportButton=<button className="control" onClick={save}>Export CSV</button>
   if(id){

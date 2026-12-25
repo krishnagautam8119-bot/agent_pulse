@@ -1,5 +1,14 @@
 import { defineConfig } from 'vite'
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // The offline Qt regression harness embeds a single script in a file URL.
+  build:
+    mode === 'offline'
+      ? {
+          rollupOptions: { output: { inlineDynamicImports: true } },
+          outDir: '../.runtime/offline',
+          emptyOutDir: true,
+        }
+      : {},
   server: {
     proxy: {
       '/api': 'http://127.0.0.1:8000',
@@ -8,4 +17,4 @@ export default defineConfig({
       '/ws': { target: 'ws://127.0.0.1:8000', ws: true },
     },
   },
-})
+}))

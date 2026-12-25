@@ -1,24 +1,12 @@
-# AgentPulse V6 design system
+# Tracevilo design system
 
-The workspace follows a recovery investigation from a health signal to a trace to the exact outputs that can be reused. The public [TrackMCP](https://trackmcp.com/) experience informed the grouped navigation, actionable evidence and developer onboarding. AgentPulse uses its own pulse mark, inline SVG icons, six-role canvas and interactive recovery illustration.
+[Brand guidelines](BRAND.md) define the split T, typography, palette and voice. The application uses Lucide for its primary interface icons and local Geist variable fonts.
 
 ## Foundations
 
-The authoritative tokens are in `frontend/src/style.css`. Use semantic tokens throughout, including SVG strokes and fills. The default is light. The theme button stores the choice in `ap-theme` on this origin.
+Use the name, description and symbol paths in `frontend/src/brand.ts`. The theme and spacing tokens live in `frontend/src/design.css`, with console component layouts in `style.css` and the public preview in `marketing.css`. Static browser assets live under `frontend/public`. Keep the document head, manifest and FastAPI title aligned with the name.
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| Canvas | #FAFAFA | #111214 |
-| Surface | #FFFFFF | #191A1E |
-| Ink | #111111 | #F5F5F6 |
-| Muted | #71717A | #A3A3AE |
-| Border | #E4E4E7 | #313239 |
-| Brand | #635BFF | #938CFF |
-| Link | #4B42DC | #B6AFFF |
-
-Success, failure, warning and reused marks use #16A34A, #DC2626, #D97706 and #0891B2. Use the theme-specific green, red, amber and cyan text tokens on surfaces. Pair color with a state label. Reserve the strongest action for launching or resuming work.
-
-Prefer installed Geist or Inter, then system fonts. No remote font requests are needed. Use a 14px base, tabular figures for comparisons and monospace for identifiers, code and raw outputs. Group related data with thin dividers. Keep summaries compact and move long payloads into inspectors. The narrow layout uses drawer navigation, stacked detail panes and a two-column graph.
+Start in dark mode. Preserve explicit device preferences and the signed-in profile setting. Use the same workspace-specific theme keys across upgrades. Use success green, failure red, warning amber and reused cyan alongside readable labels. The guest preview never sends telemetry. The interactive demo creates an isolated simulation.
 
 ## Workspace conventions
 
@@ -30,8 +18,8 @@ Prefer installed Geist or Inter, then system fonts. No remote font requests are 
 
 Use Tab and Shift+Tab to move through controls. Enter or Space activates buttons. Command/Ctrl+K opens search. Preserve visible focus, reduced-motion rules and non-drag alternatives to canvas navigation. Animation conveys active work. A terminal workflow must stop packets and recovery indicators. The landing illustration is explicitly an example and never contributes to telemetry.
 
-## V6 presentation and investigation
+## Presentation and investigation
 
 Showcase scopes its dark palette to the presentation shell. It leaves the workspace preference unchanged. The stage track follows recorded spans and reuse references. Cyan indicates a persisted source, green a successful execution, red a failure and hatching a blocked downstream dependency. The right pane follows the active agent until a node is selected. Choose Follow execution to resume automatic selection.
 
-The landing demonstration illustrates all three paths using the same six roles. Only the workspace displays recorded metrics. The Overview chart divides the selected window into twelve equal intervals. The small trend lines require at least three nonzero buckets. Use arrow keys on the chart for interval values. A dash denotes unavailable measurements. Unknown marks missing evidence and zero denotes a measured or derived count of none.
+The landing demonstration illustrates a failure and selective retry using the same six roles. Only the workspace displays recorded metrics. The Overview chart divides the selected window into twelve equal intervals. The small trend lines require at least three nonzero buckets. Use arrow keys on the chart for interval values. A dash denotes unavailable measurements. Unknown marks missing evidence and zero denotes a measured or derived count of none.

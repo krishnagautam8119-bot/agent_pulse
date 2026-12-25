@@ -1,4 +1,6 @@
-# PR #1 · Private AgentPulse workspaces and release verification
+# PR #1 · Private Tracevilo workspaces and release verification
+
+> Historical record for the authentication branch before the visual redesign.
 
 Base main · head feature/authentication · local draft for review
 

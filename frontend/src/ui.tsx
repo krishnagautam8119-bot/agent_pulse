@@ -27,12 +27,16 @@ const paths: Record<string, string> = {
   refresh:'M20 7v5h-5M4 17v-5h5m-4-3a8 8 0 0 1 14-2m0 8a8 8 0 0 1-14 2',
   plus:'M12 5v14M5 12h14', minus:'M5 12h14', terminal:'m4 7 5 5-5 5m8 0h8',
 }
+import {Activity, LayoutDashboard, Bot, GitFork, Workflow, ChartNoAxesCombined, ListTree, TriangleAlert, History, RotateCcw, Sparkles, Plug, Settings2, PanelLeft, Braces, Layers, FileCheck2, ScanSearch, Sun, Moon, Bell, Search, type LucideIcon} from 'lucide-react'
+const glyphs:Record<string,LucideIcon>={pulse:Activity,overview:LayoutDashboard,agents:Bot,network:GitFork,workflows:Workflow,analytics:ChartNoAxesCombined,traces:ListTree,incidents:TriangleAlert,replay:History,recovery:RotateCcw,copilot:Sparkles,integrations:Plug,settings:Settings2,panel:PanelLeft,terminal:Braces,layers:Layers,verify:FileCheck2,research:ScanSearch,sun:Sun,moon:Moon,bell:Bell,search:Search}
 export function Icon({name,size=18}:{name:string;size?:number}) {
+  const Symbol=glyphs[name]
+  if(Symbol)return <Symbol size={size} strokeWidth={1.7} aria-hidden="true"/>
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name] || paths.pulse}/></svg>
 }
 export function Dot({tone='green'}:{tone?:string}) {return <i aria-hidden="true" className={'dot '+tone}/>}
 export function Badge({status}:{status:Status | string}) {
-  const names:Record<string,string>={cancelled:'Cancelled',success:'Succeeded',incomplete:'Incomplete',blocked:'Blocked',reused:'Reused',recovering:'Recovering',failed:'Failed',running:'Running',idle:'Idle',warning:'Warning',critical:'Critical',open:'Open',acknowledged:'Acknowledged',resolved:'Resolved'}
+  const names:Record<string,string>={skipped:'Skipped',cancelled:'Cancelled',success:'Succeeded',incomplete:'Incomplete',blocked:'Blocked',reused:'Reused',recovering:'Recovering',failed:'Failed',running:'Running',idle:'Idle',warning:'Warning',critical:'Critical',open:'Open',acknowledged:'Acknowledged',resolved:'Resolved'}
   const colors:Record<string,string>={success:'green',incomplete:'amber',Incomplete:'amber',blocked:'red',reused:'cyan',recovering:'violet',failed:'red',running:'violet',warning:'amber',critical:'red',open:'amber',acknowledged:'violet',resolved:'green'}
   return <span className={'badge '+(colors[status]||'neutral')}><Dot tone={colors[status]||'neutral'}/>{names[status]||status}</span>
 }
@@ -66,7 +70,7 @@ export function Chart({data,kind='activity'}:{data:Bucket[];kind?:'activity'|'co
   }
   const line=smooth(points)
   const selected=index===null?null:data[index]
-  return <div className="chart" tabIndex={0} aria-label={kind+' chart. Use arrow keys to inspect buckets'} onKeyDown={e=>{
+  return <div className="chart" role="group" tabIndex={0} aria-label={kind+' chart. Use arrow keys to inspect buckets'} onKeyDown={e=>{
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setIndex(i=>Math.max(0,Math.min(data.length-1,(i??0)+(e.key==='ArrowRight'?1:-1))))}
   }} onMouseLeave={()=>setIndex(null)}>
     <svg viewBox="0 0 720 170" role="img" aria-label={kind+' over time'} preserveAspectRatio="none">
@@ -81,7 +85,7 @@ export function Chart({data,kind='activity'}:{data:Bucket[];kind?:'activity'|'co
       </g>)}
       {index!==null&&<g pointerEvents="none"><path d={'M'+x(index)+' 20V139'} stroke="#71717a" strokeDasharray="3 4"/><circle cx={x(index)} cy={y(values[index])} r="4" fill="var(--brand)"/></g>}
     </svg>
-    {selected&&<div className="chart-tip">{fullTime(selected.time)} – {fullTime(boundary(index!+1))} · {kind==='activity'?`${selected.success} succeeded / ${selected.failed} failed`:kind==='cost'?money(selected.cost,6):number(selected.tokens)+' tokens'}</div>}
+    {selected&&<div role="status" className="chart-tip">{fullTime(selected.time)} – {fullTime(boundary(index!+1))} · {kind==='activity'?`${selected.success} succeeded / ${selected.failed} failed`:kind==='cost'?money(selected.cost,6):number(selected.tokens)+' tokens'}</div>}
   </div>
 }
 

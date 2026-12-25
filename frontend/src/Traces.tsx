@@ -37,7 +37,7 @@ function Summary({rows}:{rows:Span[]}){
   const end=Math.max(...rows.map(r=>Date.parse(r.end_at||'')))
   const tokens=rows.some(r=>r.input_tokens==null||r.output_tokens==null)?null:rows.reduce((n,r)=>n+r.input_tokens!+r.output_tokens!,0)
   return <div className="trace-name">
-    <strong><a href={'#traces/'+encodeURIComponent(first.trace_id)}>{first.workflow_label||first.workflow_id}</a></strong>
+    <strong>{first.workflow_label||first.workflow_id}</strong>
     <small className="mono">{first.trace_id}{first.retry_of?' ↳ retry of '+first.retry_of:''}</small>
     <small>{fullTime(new Date(start).toISOString())} · {new Set(rows.map(r=>r.agent_id)).size} agents · {Number.isFinite(end)?elapsed(end-start):'—'} wall · {number(tokens)} tok</small>
   </div>
@@ -99,6 +99,6 @@ export function Traces({id,env,revision,open,replay,retry,ask}:{id:string;env:En
     </div>}>{!results?<Empty>Loading traces…</Empty>:results.error?<Empty>{results.error}</Empty>:!results.rows.length?<Empty>No matching spans.</Empty>:groups(results.rows,s=>s.workflow_id).map(workflow=><section key={workflow[0].workflow_id}>
       {workflow.some(s=>s.trace_id!==workflow[0].trace_id)&&<h2 className="detail-body">{workflow[0].workflow_id}</h2>}
       {groups(workflow,s=>s.trace_id).map(rows=><details key={rows[0].trace_id} className="cluster"><summary><Summary rows={rows}/><Badge status={rows.some(s=>s.status==='failed')?'failed':rows.some(s=>s.status==='running')?'running':rows.some(s=>s.status==='cancelled')?'cancelled':rows.some(s=>s.incomplete)?'Incomplete':'success'}/></summary>
-      <button className="text-button" onClick={()=>open(rows[0].trace_id)}>Inspect waterfall →</button><ExecutionTable spans={rows} open={open}/></details>)}</section>)}</Panel>
+      <a className="text-button" href={'#traces/'+encodeURIComponent(rows[0].trace_id)}>Inspect waterfall →</a><ExecutionTable spans={rows} open={open}/></details>)}</section>)}</Panel>
   </div>
 }

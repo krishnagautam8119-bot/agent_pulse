@@ -1,10 +1,10 @@
-# Run cloud providers in AgentPulse
+# Run cloud providers in Tracevilo
 
 See [account configuration](AUTH.md) for cloud use. Real execution requires both server configuration and owner approval. Cloud workspaces persist successful provider answers. The legacy local examples below require explicit AGENTPULSE_STANDALONE=1 with SUPABASE_URL unset on a trusted loopback-only machine.
 
 ## First run on Linux or Windows with WSL
 
-Use Python 3.11+ with venv and Node.js 20+. From the extracted AgentPulse folder run the following in Bash.
+Use Python 3.11+ with venv and Node.js 20+. From the extracted Tracevilo folder run the following in Bash.
 
 ```bash
 python3 -m venv .venv

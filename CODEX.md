@@ -1,4 +1,4 @@
-# Run Codex in AgentPulse V6
+# Run Codex in Tracevilo
 
 See [account configuration](AUTH.md) for cloud use. Real execution requires both server configuration and owner approval. Cloud workspaces persist successful provider answers. The legacy local examples below require explicit AGENTPULSE_STANDALONE=1 with SUPABASE_URL unset on a trusted loopback-only machine.
 
@@ -29,6 +29,6 @@ unset key
 
 Each request uses a fresh temporary directory and ephemeral Codex CLI session with a read-only sandbox, shell tool disabled and web search disabled. Paste relevant code into the task. No repository is mounted for editing. The CLI chooses its default model. A run has a 180 second deadline and the app accepts one at a time per server process. Use a single worker. API charges may apply. Zero dashboard cost means unpriced here. Usage is recorded for completed turns only.
 
-AgentPulse stores start, finish, workflow status, elapsed time, token counts and sanitized failures. It does not save the prompt or answer in SQLite. Submitted text is sent to OpenAI. Avoid secrets. If the CLI fails, check that your installed version supports the flags in backend/agentpulse/codex.py and that the API project has access and quota.
+Tracevilo stores start, finish, workflow status, elapsed time, token counts and sanitized failures. It does not save the prompt or answer in SQLite. Submitted text is sent to OpenAI. Avoid secrets. If the CLI fails, check that your installed version supports the flags in backend/agentpulse/codex.py and that the API project has access and quota.
 
 Run the mock integration test with `.venv/bin/python -m unittest discover -s tests -p test_codex.py`. It uses a temporary fake executable on POSIX and makes no paid calls.

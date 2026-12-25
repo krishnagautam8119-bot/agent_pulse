@@ -1,4 +1,4 @@
-"""Exercise real Ollama without touching AgentPulse workspace data."""
+"""Exercise real Ollama without touching Tracevilo workspace data."""
 import asyncio
 import json
 import os

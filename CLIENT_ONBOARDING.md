@@ -1,4 +1,4 @@
-# Your first AgentPulse workflow
+# Your first Tracevilo workflow
 
 1. To explore without an account, choose **Try Interactive Demo** on the landing page. For a private workspace, choose **Get Started**, verify your email in the same browser profile, or use **Continue with Google**. Sign in to the console.
 2. The first private dashboard can be empty. Select **Simulation** in the environment menu. Demo runs are temporary, use synthetic data, and never populate your private execution history.

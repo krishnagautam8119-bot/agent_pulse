@@ -66,7 +66,12 @@ def fixtures():
 
 
 if __name__ == '__main__':
-    assets = Path('frontend/dist/assets')
+    import subprocess
+    assets = Path('.runtime/offline/assets')
+    source = list(Path('frontend/src').glob('*')) + [Path('frontend/vite.config.ts'),Path('frontend/package-lock.json')]
+    built = next(assets.glob('index-*.js'), None)
+    if not built or any(f.stat().st_mtime > built.stat().st_mtime for f in source):
+        subprocess.run(['npm','exec','--','vite','build','--mode','offline'], cwd='frontend', check=True,stdout=subprocess.DEVNULL)
     css = next(assets.glob('*.css')).read_text()
     js = next(assets.glob('index-*.js')).read_text()
     checks = Path('tests/browser.js').read_text()

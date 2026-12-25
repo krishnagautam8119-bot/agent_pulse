@@ -1,4 +1,4 @@
-# AgentPulse V6 · Hackathon Edition
+# Tracevilo · Trace. Diagnose. Recover.
 
 **Start with [Supabase accounts and workspaces](AUTH.md).** The quick start and unauthenticated command examples below describe explicit loopback standalone mode. Set AGENTPULSE_STANDALONE=1 and leave SUPABASE_URL empty only for that mode. Cloud mode requires authenticated requests.
 
@@ -10,7 +10,11 @@ Run `bash scripts/qa.sh` for local QA or append `--staging` to include read-only
 
 **When AI agents fail, don’t start over.**
 
-AgentPulse is a local observability and recovery console for six sequential AI agents. When one step fails, the operator can inspect its inputs, keep the completed work and retry only the remaining path. Built for The Future Fair, OpenAI Student Collective × VIT Vellore.
+Tracevilo is an AI agent observability, reliability and recovery platform. Follow an execution through its span waterfall, inspect an incident and compare retries with the original attempt. External telemetry supports inspection. Managed local runs support selective recovery.
+
+[Brand guidelines](docs/BRAND.md) · [Interface conventions](docs/DESIGN.md)
+
+For a disposable preview, install the backend dependencies in an isolated Python environment, run `npm --prefix frontend ci` and `npm --prefix frontend run build`, then start `AGENTPULSE_STANDALONE=0 SUPABASE_URL='' python -m uvicorn backend.agentpulse.main:app --host 127.0.0.1 --port 8715` from a checkout without an environment file. Visit http://127.0.0.1:8715 and choose Launch Interactive Demo. Account actions need a separately configured authentication project.
 
 [Design system](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [90-second pitch and three-minute demo](docs/DEMO.md) · [Judge Q&A](docs/JUDGES.md)
 
@@ -35,7 +39,7 @@ The script creates a virtual environment if needed, installs dependencies, build
 
 Select the environment in the header before entering Showcase. The Local AI path never switches to simulation on an error. Simulation works without a running Ollama service. Reset demo replaces only simulated history.
 
-Open **Launch AgentPulse** to enter the [Overview](http://127.0.0.1:8000/#overview). **Explore the demo** opens Simulation in Showcase. Select the guided failure there to start a run. Use ⌘K or Ctrl+K for workspace search. Settings and the header both switch themes. The landing page is served by the same localhost app. Keep the backend private.
+Choose **Open Dashboard** to enter the [Overview](http://127.0.0.1:8000/#overview). **Launch Interactive Demo** opens Simulation in Showcase. Select the guided failure there to start a run. Use ⌘K or Ctrl+K for workspace search. Settings and the header both switch themes. The landing page is served by the same localhost app. Keep the backend private.
 
 ## Upgrade from V5
 

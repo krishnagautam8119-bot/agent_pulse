@@ -1,68 +1,291 @@
-import {session,standalone} from './session'
-import {useState} from 'react'
-import {Brand,ThemeButton} from './navigation'
-import {Icon} from './ui'
-import {roleIcons} from './Workspace'
-import {title} from './model'
+import { session, standalone, themeKey } from './session'
+import { useState, useEffect } from 'react'
+import { Brand, ThemeButton } from './navigation'
+import { brand } from './brand'
+import { Simulation } from './Simulation'
+import {
+  ArrowRight,
+  Play,
+  Menu,
+  X,
+  Waypoints,
+  ChartNoAxesCombined,
+  Route,
+  History,
+  Plus,
+  ShieldCheck,
+  Terminal,
+  ArrowUpRight,
+} from 'lucide-react'
 
-const stages=['Failure','Full restart','Selective recovery']
-const roles=Object.keys(roleIcons)
-const descriptions=[
-  'Interpret the task and set the objective.',
-  'Extract evidence from supplied context.',
-  'Turn requirements into an ordered plan.',
-  'Propose an implementation from the plan.',
-  'Check the proposal against requirements.',
-  'Consolidate the approved work into a report.'
+const features = [
+  [
+    'Agent Network',
+    Waypoints,
+    'Follow each handoff on the execution canvas. Select an agent to inspect its inputs, outputs and downstream dependencies.',
+    'network',
+  ],
+  [
+    'Trace Explorer',
+    Route,
+    'Find a slow run, open its waterfall and follow parent spans to see where time went.',
+    'traces',
+  ],
+  [
+    'Usage and latency',
+    ChartNoAxesCombined,
+    'Compare agent latency, reported tokens and cost estimates over the same time window.',
+    'analytics',
+  ],
+  [
+    'Recovery Intelligence',
+    History,
+    'Compare the failed attempt with its retry. See which outputs were reused and which steps ran again.',
+    'recovery',
+  ],
+] as const
+const faq = [
+  [
+    'What happens when an agent fails?',
+    'Inspect the failed span and its recorded inputs. For supported local workflows, selective retry keeps completed upstream results and resumes at the failed step. External telemetry is read-only.',
+  ],
+  [
+    'Can I try it without an API key?',
+    'Yes. The interactive demo uses temporary simulated runs and never needs a model key. Demo history can disappear on restart.',
+  ],
+  [
+    'Does Tracevilo bill for model usage?',
+    'The dashboard displays reported or estimated costs, not invoices. Cloud calls require operator approval and can incur provider charges.',
+  ],
+  [
+    'How do I send my own traces?',
+    'Use the Python client with your workspace access token. Send start and finish events with matching span and trace IDs. Keep tokens in your backend process.',
+  ],
 ]
-export function Landing({dark,toggle,demo}:{dark:boolean;toggle:()=>void;demo:()=>void}){
-  const [step,choose]=useState(2)
-  const [index,select]=useState(3)
-  const jump=(id:string)=>document.getElementById(id)?.scrollIntoView()
-  return <div className="site">
-    <header><Brand/><nav><button onClick={()=>jump('method')}>How it works</button><button onClick={()=>jump('developers')}>Developers</button><a href="/docs">API docs ↗</a></nav>
-      <div className="actions"><ThemeButton dark={dark} toggle={toggle}/>{session||standalone?<a className="control" href="/console#overview">Open Dashboard</a>:<><a href="/console#overview">Sign In</a><a className="primary" href="/signup">Get Started</a></>}</div>
-    </header>
-    <main>
-      <section className="hero">
-        <div className="eyebrow"><span className="mark-bars">▰▰▰</span> Local-first agent infrastructure</div>
-        <h1>When AI agents fail,<br/>don’t <em>start over.</em></h1>
-        <p>AgentPulse helps developers observe, investigate and selectively recover multi-agent AI workflows with real execution evidence.</p>
-        <div className="actions"><a href="/console#overview" className="primary">Launch AgentPulse <Icon name="arrow"/></a>
-          <button className="control" onClick={demo}><Icon name="play" size={16}/>Try Interactive Demo</button></div>
-      </section>
-      <section className="product-sample" aria-label="Interactive recovery illustration">
-        <div className="sample-top"><div><Icon name="network"/><b>Execution path</b><small>Interactive example</small></div>
-          <div className="tabs">{stages.map((stage,i)=><button key={stage} aria-pressed={step===i} onClick={()=>choose(i)}>{stage}</button>)}</div>
-        </div>
-        <div key={step} className={"sample-graph phase-"+step}>
-          {roles.map((role,i)=>{
-            const state=step===2&&i<3?'Reused':step===1?'Run again':step===2?'Re-execute':i===3?'Failed':i>3?'Blocked':'Succeeded'
-            return <button key={role} aria-pressed={index===i} onClick={()=>select(i)} className={'sample-node '+state.toLowerCase()}>
-              <Icon name={roleIcons[role]} size={20}/><b>{title(role)}</b><small>{state}</small>
+function Currents() {
+  return (
+    <svg className="currents" preserveAspectRatio="none" viewBox="0 0 1600 520" aria-hidden="true">
+      <defs>
+        <linearGradient id="thread">
+          <stop stopColor="#7864ff" />
+          <stop offset=".29" stopColor="#8f78ff" stopOpacity="0" />
+          <stop offset=".71" stopColor="#887bff" stopOpacity="0" />
+          <stop offset="1" stopColor="#51cde8" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 32 }, (_, i) => (
+        <path
+          key={i}
+          stroke="url(#thread)"
+          fill="none"
+          strokeOpacity={i === 11 || i === 21 ? 0.92 : 0.12 + i * 0.008}
+          d={`M-20 ${60 + i * 10} C 190 ${460 - i * 5} 285 ${150 + i * 10} 485 ${260 + i * 6} S 965 375 1110 308 C 1350 ${160 + i * 12} 1360 ${460 - i * 7} 1620 ${48 + i * 11}`}
+        />
+      ))}
+    </svg>
+  )
+}
+export function Landing() {
+  const [dark, theme] = useState(localStorage.getItem(themeKey()) !== 'light')
+  const [menu, open] = useState(false)
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
+  const member = !!session || standalone
+  const start = member ? '/console#overview' : '/signup'
+  const explore = (key: string) => '/console?demo#' + key
+  function jump(id: string) {
+    open(false)
+    document.getElementById(id)?.focus({ preventScroll: true })
+    document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }
+  return (
+    <div className="marketing">
+      <header>
+        <div className="bound">
+          <Brand />
+          <nav
+            id="public-navigation"
+            className={menu ? 'open' : ''}
+            aria-label="Main"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') open(false)
+            }}
+          >
+            {['Product', 'Features', 'Integrations', 'Documentation'].map((item) => (
+              <button key={item} onClick={() => jump(item)}>
+                {item}
+              </button>
+            ))}
+          </nav>
+          <div className="access">
+            <ThemeButton
+              dark={dark}
+              toggle={() => {
+                localStorage.setItem(themeKey(), dark ? 'light' : 'dark')
+                theme(!dark)
+              }}
+            />
+            {!member && <a href="/signin">Sign In</a>}
+            <a className="primary" href={start}>
+              {member ? 'Open Dashboard' : 'Get Started'}
+              <ArrowUpRight size={15} />
+            </a>
+            <button
+              aria-label="Navigation"
+              aria-controls="public-navigation"
+              aria-expanded={menu}
+              className="hamb"
+              onClick={() => open(!menu)}
+            >
+              {menu ? <X /> : <Menu />}
             </button>
-          })}
+          </div>
         </div>
-        <div className="sample-caption"><div><b>{title(roles[index])}</b>　{descriptions[index]}</div><span>{['Coding stops the chain','Six steps run again','3 of 6 calls avoided · earlier outputs reused'][step]}</span></div>
-      </section>
-      <section className="marketing" id="method">
-        <div className="eyebrow">How it works</div><h2>Follow the work.<br/>Keep what’s useful.</h2>
-        {[
-          ['01','Observe every handoff','See which agent is working, what it received and how much time and token usage each step reported.'],
-          ['02','Investigate the break','Open the failed span from an incident. Read the recorded error alongside its dependencies, inputs and output.'],
-          ['03','Resume from the failure','Selectively retry the failed step. Earlier successful outputs come from your workspace, with a link to each source trace.'],
-          ['04','Check the recovery','Recovery Intelligence separates attempt duration, operator wait and output completeness. Compare against a matching recorded full run when one exists.']
-        ].map(([n,h,p])=><div key={n}><small>{n}</small><h3>{h}</h3><p>{p}</p></div>)}
-      </section>
-      <section id="developers" className="developer">
-        <div><div className="eyebrow">For developers</div><h2>Run on your machine.</h2>
-          <p>Six roles share a single local Qwen model through Ollama. FastAPI saves spans in your workspace and delivers live events to React over WebSocket.</p>
-          <p>Already have agents? Send external telemetry through the Python SDK and inspect the traces in their own environment.</p>
-          <a href="/console#integrations" className="link">View integrations →</a>
+      </header>
+      <main>
+        <div className="lead">
+          <Currents />
+          <div className="intro">
+            <div className="kicker">
+              <i />
+              AI AGENT OBSERVABILITY
+            </div>
+            <h1>
+              See every agent.
+              <br />
+              <span>Understand every failure.</span>
+            </h1>
+            <p>{brand.description}</p>
+            <div className="calls">
+              <a className="primary" href={start}>
+                {member ? 'Open Dashboard' : 'Get Started Free'}
+                <ArrowRight size={17} />
+              </a>
+              <a className="control" href={explore('network/showcase')}>
+                <Play size={15} />
+                Launch Interactive Demo
+              </a>
+            </div>
+          </div>
+          <div id="Product" tabIndex={-1}>
+            <Simulation />
+          </div>
         </div>
-        <pre><span># From the AgentPulse repository</span>{'\n'}ollama pull qwen3:4b{'\n'}sh scripts/start.sh{'\n\n'}<span># In a second terminal</span>{'\n'}python3 -m scripts.send_telemetry</pre>
-      </section>
-    </main>
-    <footer><Brand/><a href="/console#overview">Launch AgentPulse ↗</a></footer>
-  </div>
+        <div className="bound lower">
+          <section id="Features" tabIndex={-1}>
+            <small>01 / OPERATIONS</small>
+            <h2>
+              One failed step.
+              <br />
+              One place to start.
+            </h2>
+            <div className="feature-list">
+              {features.map(([name, Symbol, text, key]) => (
+                <a key={name} href={explore(key)}>
+                  <Symbol />
+                  <h3>{name}</h3>
+                  <p>{text}</p>
+                  <ArrowUpRight size={17} />
+                </a>
+              ))}
+            </div>
+          </section>
+          <section id="Integrations" tabIndex={-1}>
+            <small>02 / INTEGRATIONS</small>
+            <h2>Follow the models you run.</h2>
+            <p>
+              Use local inference or operator-enabled providers. Each workspace needs permission before
+              it can run a model.
+            </p>
+            <div className="providers-line">
+              {[
+                'OpenAI Codex',
+                'Google Gemini',
+                'Anthropic Claude',
+                'Perplexity',
+                'Grok',
+                'Ollama',
+              ].map((name) => (
+                <a key={name} href="/console#integrations">
+                  {name}
+                  <ArrowUpRight size={14} />
+                </a>
+              ))}
+            </div>
+          </section>
+          <section id="Documentation" tabIndex={-1} className="guide">
+            <div>
+              <small>03 / DOCUMENTATION</small>
+              <h2>Instrument a run.</h2>
+              <p>
+                From the repository root, set AGENTPULSE_ACCESS_TOKEN in your sending process. This
+                example writes a start and finish event to your selected workspace.
+              </p>
+              <a href="/docs" className="link">
+                Open API reference <ArrowUpRight size={16} />
+              </a>
+            </div>
+            <div className="snippet">
+              <div>
+                <Terminal size={16} />
+                Python SDK
+              </div>
+              <pre>{`from time import perf_counter
+from uuid import uuid4
+from sdk.client import Client
+
+client = Client("${location.origin}")
+run = uuid4().hex
+span = dict(trace_id=run, workflow_id=run,
+            span_id="step-1", agent_id="planner")
+
+started = perf_counter()
+client.send(client.event(**span,
+    event_type="start", status="running"))
+client.send(client.event(**span,
+    event_type="finish", status="success",
+    duration_ms=round(1000 * (perf_counter() - started))))
+client.send(client.event(**span,
+    event_type="workflow", status="success"))`}</pre>
+            </div>
+          </section>
+          <section className="guide">
+            <div>
+              <ShieldCheck />
+              <h2>Workspace privacy</h2>
+              <p>
+                Signed-in workspaces scope stored telemetry to the account. Guest simulations use
+                temporary storage. Remove secrets and personal data before sending traces.
+              </p>
+            </div>
+            <div>
+              {faq.map(([q, a]) => (
+                <details key={q}>
+                  <summary>
+                    {q}
+                    <Plus size={18} />
+                  </summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+          <section className="end">
+            <h2>{brand.tagline}</h2>
+            <a className="primary" href={start}>
+              {member ? 'Open Dashboard' : 'Get Started Free'}
+              <ArrowRight size={18} />
+            </a>
+          </section>
+        </div>
+      </main>
+      <footer className="bound">
+        <Brand />
+        <span>{brand.category}</span>
+        <a href="/docs">API reference</a>
+        <a href={explore('network/showcase')}>Demo</a>
+      </footer>
+    </div>
+  )
 }

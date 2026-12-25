@@ -1,4 +1,4 @@
-# AgentPulse V6 architecture
+# Tracevilo architecture
 
 ```mermaid
 flowchart TD

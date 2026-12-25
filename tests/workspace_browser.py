@@ -86,7 +86,7 @@ def exercise(browser,origin):
     page.get_by_text('Welcome back').wait_for()
     shot('signin')
     login()
-    page.get_by_text('Welcome to AgentPulse').wait_for()
+    page.get_by_text('Welcome to Tracevilo').wait_for()
     shot('onboarding')
     click('Skip')
     page.get_by_text('Start collecting execution evidence').wait_for()
@@ -196,6 +196,8 @@ def exercise(browser,origin):
     page.locator('.chat-form input').press('Enter')
     page.locator('.evidence').first.wait_for()
     nav('settings')
+    if page.get_by_label('Use light theme').first.is_visible():
+        page.get_by_label('Use light theme').first.click()
     page.get_by_label('Use dark theme').first.click()
     page.wait_for_timeout(250)
     nav('overview')
@@ -210,8 +212,8 @@ def exercise(browser,origin):
     issues=[]
     routes=page.locator('aside nav a').evaluate_all("items=>items.map(a=>a.hash)")
     assert len(routes)==12
-    for width in (375,390,768,1024,1440,1920):
-        page.set_viewport_size({'width':width,'height':900})
+    for width,height in [(375,812),(390,844),(768,1024),(1024,768),(1280,800),(1440,900),(1920,1080)]:
+        page.set_viewport_size({'width':width,'height':height})
         for route_name in routes:
             page.evaluate('h=>location.hash=h',route_name)
             page.wait_for_timeout(160)

@@ -1,3 +1,5 @@
+import {brand} from './brand'
+import {Simulation} from './Simulation'
 import { useState, useEffect, type FormEvent, type ReactNode } from 'react'
 import { Brand, ThemeButton } from './navigation'
 import {
@@ -16,51 +18,13 @@ import {
 import { Icon } from './ui'
 import './auth.css'
 
-const steps = [
-  ['network', 'Route the task'],
-  ['search', 'Gather evidence'],
-  ['layers', 'Plan the work'],
-  ['terminal', 'Generate code'],
-  ['check', 'Verify results'],
-  ['analytics', 'Deliver the report'],
-]
 function Path() {
-  const [active, select] = useState(3)
-  return (
-    <section className="journey">
-      <div>
-        <small>AGENTPULSE　/　EXECUTION PATH</small>
-        <h2>
-          Pick up where
-          <br />
-          the run stopped.
-        </h2>
-        <p>
-          Inspect each handoff and reuse successful work when you retry a failed
-          step.
-        </p>
-        <div className="pipeline">
-          {steps.map(([icon, title], i) => (
-            <button
-              type="button"
-              key={title}
-              aria-label={title}
-              aria-pressed={i === active}
-              onClick={() => select(i)}
-              onMouseEnter={() => select(i)}
-            >
-              <Icon name={icon} />
-            </button>
-          ))}
-        </div>
-        <strong>
-          0{active + 1}　{steps[active][1]}
-        </strong>
-      </div>
-    </section>
-  )
+ return <section className="journey"><div>
+ <small>EXECUTION PREVIEW</small><h2>{brand.tagline}</h2>
+ <p>Explore a simulated release pipeline while keeping your workspace private.</p>
+ <Simulation compact/>
+ </div></section>
 }
-
 function Password({ login = false }: { login?: boolean }) {
   const [show, toggle] = useState(false)
   return (
@@ -103,7 +67,7 @@ function Auth({ failure }: { failure: string }) {
           ? 'signup'
           : 'login',
   )
-  const [dark, theme] = useState(localStorage.getItem(themeKey()) === 'dark')
+  const [dark, theme] = useState(localStorage.getItem(themeKey()) !== 'light')
   const [busy, wait] = useState(false)
   const [error, fail] = useState(failure)
   const [message, note] = useState('')
@@ -117,6 +81,7 @@ function Auth({ failure }: { failure: string }) {
       : forgot
         ? 'Forgot password?'
         : 'Choose a new password'
+  useEffect(()=>{document.title=title+' · '+brand.name},[title])
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
@@ -278,7 +243,7 @@ function Auth({ failure }: { failure: string }) {
                   : change(login ? 'signup' : 'login')
               }
             >
-              {login ? 'New to AgentPulse? Get started' : 'Back to sign in'}
+              {login ? 'New to '+brand.name+'? Get started' : 'Back to sign in'}
             </button>
           )}
           <a className="link" href={demoUrl}>
@@ -352,7 +317,7 @@ export function Gate({ children }: { children: (p?: Profile) => ReactNode }) {
   if (!ready)
     return (
       <div className="gate" role="status">
-        Opening AgentPulse…
+        Opening {brand.name}…
       </div>
     )
   if (!standalone && !guest && location.pathname !== '/') {
@@ -428,7 +393,7 @@ export function Account({
         >
           {welcome ? (
             <>
-              <h2>Welcome to AgentPulse</h2>
+              <h2>Welcome to {brand.name}</h2>
               <p>
                 Practice with a simulated workflow, inspect each agent’s output and retry a failed step. Real AI runs require owner approval.
               </p>

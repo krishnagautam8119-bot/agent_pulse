@@ -1,4 +1,6 @@
-# AgentPulse release QA · 24 December 2026
+# Tracevilo release QA · 24 December 2026
+
+> Historical record for the authentication branch before the visual redesign.
 
 **Controlled staging candidate. Production release withheld.** This report accompanies the local changes on feature/authentication following b3f0868. PR #1 was open against main at that earlier revision when checked. No publication, merge, production request, cloud configuration change or funded inference was performed.
 

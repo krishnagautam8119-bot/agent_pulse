@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtCore import QTimer, QUrl
 
-app = QApplication(["AgentPulse regression"])
+app = QApplication(["Tracevilo regression"])
 view = QWebEngineView()
 view.resize(int(sys.argv[2]), int(sys.argv[3]))
 view.show()

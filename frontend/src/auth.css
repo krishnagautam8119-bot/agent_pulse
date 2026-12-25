@@ -111,30 +111,6 @@
   max-width: 360px;
   font-size: 16px;
 }
-.pipeline {
-  display: flex;
-  justify-content: space-between;
-  margin: 60px 0 24px;
-  background: linear-gradient(var(--brand), var(--brand)) center/100% 1px
-    no-repeat;
-}
-.pipeline button {
-  display: grid;
-  place-items: center;
-  width: 14%;
-  aspect-ratio: 1;
-  max-width: 56px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  transition: 0.2s;
-}
-.pipeline button[aria-pressed='true'] {
-  background: var(--brand);
-  color: white;
-  transform: translateY(-6px);
-  box-shadow: 0 0 0 6px var(--soft);
-}
 .account-popup {
   position: fixed;
   right: 16px;

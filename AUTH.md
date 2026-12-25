@@ -1,4 +1,4 @@
-# AgentPulse accounts and workspaces
+# Tracevilo accounts and workspaces
 
 Use one worker. The public landing page is at `/`. Sign-in, registration and the console are at `/signin`, `/signup` and `/console#overview`. The isolated simulation opens at `/console?demo#network/showcase`. The former shared Basic login is inactive. Keep historical SQLite files and backups private. This upgrade never imports them.
 

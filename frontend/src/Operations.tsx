@@ -31,7 +31,7 @@ export function Analytics({data}:{data:Data}) {
   </>
 }
 function CostRows({groups,labels}:{groups:Data['by_agent'];labels:Record<string,string>}) {
-  return groups.length?<div className="table-scroll"><table><thead><tr><th>Name</th><th>Tokens</th><th>Est. cost</th></tr></thead><tbody>{groups.map(g=><tr key={g.id}><td title={g.id}>{labels[g.id]||title(g.id)}</td><td>{compact(g.tokens)}</td><td className="mono">{money(g.cost,4)}</td></tr>)}</tbody></table></div>:<Empty>No completed telemetry.</Empty>
+  return groups.length?<div className="table-scroll" tabIndex={0} role="region" aria-label="Token and cost breakdown"><table><thead><tr><th>Name</th><th>Tokens</th><th>Est. cost</th></tr></thead><tbody>{groups.map(g=><tr key={g.id}><td title={g.id}>{labels[g.id]||title(g.id)}</td><td>{compact(g.tokens)}</td><td className="mono">{money(g.cost,4)}</td></tr>)}</tbody></table></div>:<Empty>No completed telemetry.</Empty>
 }
 
 export function Incidents({incidents,open,update,ask,target,retry,agents}:{target:string;retry?:(id:string)=>void;agents:Agent[];incidents:Incident[];open:(id:string)=>void;update:(id:string,status:string)=>Promise<void>;ask:(id:string)=>void}) {

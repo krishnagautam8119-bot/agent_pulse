@@ -1,4 +1,4 @@
-"""Dependency-free telemetry transport for AgentPulse."""
+"""Dependency-free telemetry transport for Tracevilo."""
 import json
 import os
 from datetime import datetime, timezone
