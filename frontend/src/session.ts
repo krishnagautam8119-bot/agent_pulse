@@ -174,3 +174,10 @@ export async function profile(change?: Partial<Profile>): Promise<Profile> {
     )
   return r.json()
 }
+
+export function applyAppearance(dark: boolean) {
+  const theme = dark ? 'dark' : 'light'
+  document.documentElement.dataset.theme = theme
+  sessionStorage.setItem('tv-appearance', theme)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101311' : '#f8f8f4')
+}

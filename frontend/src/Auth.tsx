@@ -11,7 +11,7 @@ import {
   standalone,
   consoleUrl,
   demoUrl,
-  themeKey,
+  applyAppearance, themeKey,
   profile,
   type Profile,
 } from './session'
@@ -83,7 +83,7 @@ function Auth({ failure }: { failure: string }) {
         : 'Choose a new password'
   useEffect(()=>{document.title=title+' · '+brand.name},[title])
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    applyAppearance(dark)
   }, [dark])
   function change(next: string) {
     set(next)
@@ -390,7 +390,7 @@ export function Account({
         <div
           className="account-form account-popup"
           onKeyDown={(e) => {
-            if (e.key === 'Escape') show(false)
+            if (e.key === 'Escape') { show(false); document.getElementById('profile-menu-trigger')?.focus() }
           }}
         >
           {welcome ? (

@@ -1,3 +1,11 @@
+# Final polish · 25 December 2026
+
+The current branch is `feature/tracevilo-final-polish`, based on the approved Quiet Luxury commit `bfca001`. Check `git log -1` and `git status -sb` before resuming. To view the baseline with a clean tree, use `git switch feature/tracevilo-quiet-luxury`. Earlier entries below are historical.
+
+All 14 local verification stages passed. Chrome, WebKit and Firefox passed the interaction smoke tests. For Firefox, set MOZ_APP_DATA and MOZ_LOCAL_APP_DATA to separate writable temporary directories before launching Playwright. Local preview uses port 8716 and the demo route is /console?demo#network/showcase. No hosted tests or deployment.
+
+Keep the provider notices under frontend/public/providers. Regenerate emphasis.woff2 from the installed Instrument Serif Latin italic font using fontTools if the italic hero phrase changes. It contains only the glyphs for “every failure.”
+
 # Quiet Luxury · 25 December 2026
 
 The active local branch is `feature/tracevilo-quiet-luxury`, based on `feature/tracevilo-redesign` at `9ce056105070de11546eb32ba6a14fe7f9e8f9b8`. Use `git log -1 --format=%H` and `git status --short --branch` to check the current state. Earlier redesign notes below are historical. Their branch, palette, screenshots and benchmark figures refer to earlier revisions.

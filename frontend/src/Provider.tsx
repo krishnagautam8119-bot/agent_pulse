@@ -1,5 +1,6 @@
 import {requestApi} from './session'
 import {useState} from 'react'
+import {ProviderMark} from './ProviderMark'
 import {Panel} from './ui'
 
 type Result = {answer:string,trace:string,inputs:number,outputs:number,ms:number}
@@ -26,7 +27,7 @@ export function Provider({name}:{name:string}){
     }catch{setMessage('Connection lost. Check Traces before trying again.')}
     finally{setBusy(false)}
   }
-  return <Panel title={coding?"OpenAI Codex":name} sub={model||(coding?"Coding task · Read-only":"Cloud inference · Server credentials")} action={
+  return <Panel title={<><ProviderMark name={name}/>{coding?"OpenAI Codex":name}</>} sub={model||(coding?"Coding task · Read-only":"Cloud inference · Server credentials")} action={
     <button className="link" disabled={busy} onClick={()=>request(false)}>Check configuration →</button>}>
     <div className="inset">
       <p>Your prompt goes to {name}. Leave out secrets. API usage may incur charges.</p>

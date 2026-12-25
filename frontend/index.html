@@ -2,7 +2,14 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<script>
+try {
+  const theme = location.search.includes('demo') ? localStorage.getItem('ap-theme:guest') :
+    sessionStorage.getItem('tv-appearance') || localStorage.getItem('ap-theme:guest')
+  if (theme === 'dark') document.documentElement.dataset.theme = 'dark'
+} catch {}
+</script>
 <title>Tracevilo — Trace. Diagnose. Recover.</title>
 <meta name="theme-color" content="#f8f8f4">
 <meta name="description" content="AI agent observability, reliability and recovery. Monitor multi-agent workflows, diagnose failures and retry only the steps that need it.">

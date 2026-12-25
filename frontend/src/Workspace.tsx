@@ -1,11 +1,11 @@
+import {ProviderMark} from './ProviderMark'
 import {brand} from './brand'
 import {Provider} from "./Provider"
 import {standalone} from './session'
 import {useState} from 'react'
 import {elapsed,fullTime,number,title,type Data,type Workflow} from './model'
-import {Copy,Badge,Empty,Icon,Panel} from './ui'
+import {Copy,Badge,Empty,Icon,Panel,AgentIcon} from './ui'
 
-export const roleIcons:Record<string,string>={orchestrator:'network',research:'search',planning:'layers',coding:'terminal',verification:'check',reporting:'analytics'}
 export function outcome(w:Workflow){return w.incomplete&&w.status==='success'?'incomplete':w.status}
 export function AgentList({data,short=false}:{data:Data;short?:boolean}){
   return <Panel title="Agent reliability" sub="Successful spans / completed spans" action={short?<a href="#agents" className="link">All agents <Icon name="arrow" size={14}/></a>:undefined}>
@@ -13,7 +13,7 @@ export function AgentList({data,short=false}:{data:Data;short?:boolean}){
       const stats=a.stats
       const fraction=stats?1-stats.failed/stats.count:null
       return <details key={a.id} className="reliability">
-        <summary><Icon name={roleIcons[a.id]||'token'} size={16}/><strong>{a.name}</strong>
+        <summary><AgentIcon id={a.id} size={16}/><strong>{a.name}</strong>
           {!short&&<small className="role-caption">{a.role} · {stats?.count??0} ended</small>}
           {!short&&<Badge status={a.status}/>}
           <div className="rail"><i style={{width:(fraction||0)*100+'%'}}/></div>
@@ -37,7 +37,7 @@ export function Workflows({data,inspect}:{data:Data;inspect?:(id:string)=>void})
     <select aria-label="Workflow outcome" className="control" value={status} onChange={e=>filter(e.target.value)}>
       {['all','running','success','failed','cancelled','incomplete'].map(s=><option key={s} value={s}>{title(s)}</option>)}
     </select></div>:<a className="link" href="#workflows">All workflows →</a>}>
-    {!rows.length?<Empty>No matching workflows in this range.</Empty>:<div className="table-scroll"><table>
+    {!rows.length?<Empty>No matching workflows. Try a wider time range or clear the search.</Empty>:<div className="table-scroll" tabIndex={0} role="region" aria-label="Workflow history"><table>
       <thead><tr><th>Workflow</th><th>Outcome</th><th>Started</th><th>Reported tokens</th>{inspect&&<th>Agent time</th>}{inspect&&<th>Inspect</th>}</tr></thead>
       <tbody>{rows.slice(0,inspect?limit:6).map(w=>{
         const stats=totals.get(w.id)
@@ -55,7 +55,7 @@ export function Integrations({preferred}:{preferred?:string}){
   return <div className="integrations">
      {!standalone&&<div className="panel detail-body" style={{gridColumn:'1 / -1'}}><strong>Connect a provider</strong><p>Real runs require workspace owner approval. Check configuration before sending a task. Completed cloud runs appear in External telemetry. Use Simulation to practice without API charges.</p></div>}
      {['Codex','Gemini','Claude','Perplexity','Grok'].sort((a,b)=>Number(b.toLowerCase()===preferred)-Number(a.toLowerCase()===preferred)).map(name=><Provider key={name} name={name}/>)}
-    <Panel title="Ollama" sub="Local AI · loopback only" action={<span>Choose Local AI to check the model</span>}>
+    <Panel title={<><ProviderMark name="Ollama"/>Ollama</>} sub="Local AI · loopback only" action={<span>Choose Local AI to check the model</span>}>
       <div className="inset"><p>Ollama must run on the {brand.name} server. Ask the operator to install the model, then select Local AI.</p><Copy value="ollama pull qwen3:4b" label="model command"/><pre>ollama pull qwen3:4b{'\n'}ollama list</pre>Use AGENTPULSE_MODEL in .env to choose another installed local tag. Restart {brand.name} after changing it.</div>
     </Panel>
     <Panel title="Python SDK" sub="External telemetry · HTTP" action={<a href="/docs" className="link">API reference →</a>}>

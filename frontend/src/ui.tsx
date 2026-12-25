@@ -27,12 +27,18 @@ const paths: Record<string, string> = {
   refresh:'M20 7v5h-5M4 17v-5h5m-4-3a8 8 0 0 1 14-2m0 8a8 8 0 0 1-14 2',
   plus:'M12 5v14M5 12h14', minus:'M5 12h14', terminal:'m4 7 5 5-5 5m8 0h8',
 }
-import {Activity, LayoutDashboard, Bot, GitFork, Workflow, ChartNoAxesCombined, ListTree, TriangleAlert, History, RotateCcw, Sparkles, Plug, Settings2, PanelLeft, Braces, Layers, FileCheck2, ScanSearch, Sun, Moon, Bell, Search, type LucideIcon} from 'lucide-react'
-const glyphs:Record<string,LucideIcon>={pulse:Activity,overview:LayoutDashboard,agents:Bot,network:GitFork,workflows:Workflow,analytics:ChartNoAxesCombined,traces:ListTree,incidents:TriangleAlert,replay:History,recovery:RotateCcw,copilot:Sparkles,integrations:Plug,settings:Settings2,panel:PanelLeft,terminal:Braces,layers:Layers,verify:FileCheck2,research:ScanSearch,sun:Sun,moon:Moon,bell:Bell,search:Search}
+import {Activity, LayoutDashboard, Bot, GitFork, Workflow, ChartNoAxesCombined, ListTree, TriangleAlert, History, RotateCcw, MessagesSquare, Plug, Settings2, PanelLeft, Braces, Layers, FileCheck2, ScanSearch, Sun, Moon, Bell, Search, type LucideIcon} from 'lucide-react'
+const glyphs:Record<string,LucideIcon>={pulse:Activity,overview:LayoutDashboard,agents:Bot,network:GitFork,workflows:Workflow,analytics:ChartNoAxesCombined,traces:ListTree,incidents:TriangleAlert,replay:History,recovery:RotateCcw,copilot:MessagesSquare,integrations:Plug,settings:Settings2,panel:PanelLeft,terminal:Braces,layers:Layers,verify:FileCheck2,research:ScanSearch,sun:Sun,moon:Moon,bell:Bell,search:Search}
 export function Icon({name,size=18}:{name:string;size?:number}) {
   const Symbol=glyphs[name]
   if(Symbol)return <Symbol size={size} strokeWidth={1.7} aria-hidden="true"/>
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name] || paths.pulse}/></svg>
+}
+import { Code2, ShieldCheck, FileText } from 'lucide-react'
+const roles:Record<string,LucideIcon> = {orchestrator:Workflow,research:ScanSearch,planning:ListTree,coding:Code2,verification:ShieldCheck,reporting:FileText}
+export function AgentIcon({id,size=18}:{id:string;size?:number}) {
+  const Glyph=roles[id]
+  return Glyph?<Glyph size={size} strokeWidth={1.7} aria-hidden="true"/>:<Icon name="token" size={size}/>
 }
 export function Dot({tone='green'}:{tone?:string}) {return <i aria-hidden="true" className={'dot '+tone}/>}
 export function Badge({status}:{status:Status | string}) {
@@ -40,7 +46,7 @@ export function Badge({status}:{status:Status | string}) {
   const colors:Record<string,string>={success:'green',incomplete:'amber',Incomplete:'amber',blocked:'red',reused:'cyan',recovering:'operative',failed:'red',running:'operative',warning:'amber',critical:'red',open:'amber',acknowledged:'operative',resolved:'green'}
   return <span className={'badge '+(colors[status]||'neutral')}><Dot tone={colors[status]||'neutral'}/>{names[status]||status}</span>
 }
-export function Panel({title,sub,action,children,className=''}:{title:string;sub?:string;action?:ReactNode;children:ReactNode;className?:string}) {
+export function Panel({title,sub,action,children,className=''}:{title:ReactNode;sub?:string;action?:ReactNode;children:ReactNode;className?:string}) {
   return <section className={'panel '+className}><header className="panel-head"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</header>{children}</section>
 }
 export function Empty({children='No data in this range.'}:{children?:ReactNode}) {return <div className="empty"><Icon name="layers" size={22}/><span>{children}</span></div>}
@@ -71,14 +77,15 @@ export function Chart({data,kind='activity'}:{data:Bucket[];kind?:'activity'|'co
   const line=smooth(points)
   const selected=index===null?null:data[index]
   return <div className="chart" role="group" tabIndex={0} aria-label={kind+' chart. Use arrow keys to inspect buckets'} onKeyDown={e=>{
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setIndex(i=>Math.max(0,Math.min(data.length-1,(i??0)+(e.key==='ArrowRight'?1:-1))))}
-  }} onMouseLeave={()=>setIndex(null)}>
+    if(e.key==='Escape'){setIndex(null);return}
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setIndex(i=>i===null ? (e.key==='ArrowRight'?0:data.length-1) : Math.max(0,Math.min(data.length-1,i+(e.key==='ArrowRight'?1:-1))))}
+  }} onBlur={()=>setIndex(null)} onMouseLeave={()=>setIndex(null)}>
     <svg viewBox="0 0 720 170" role="img" aria-label={kind+' over time'} preserveAspectRatio="none">
       <defs><linearGradient id={id} x2="0" y2="1"><stop stopColor="var(--brand)" stopOpacity=".16"/><stop offset="1" stopColor="var(--brand)" stopOpacity=".015"/></linearGradient></defs>
       {[0,1,2,3,4].map(n=><g key={n}><path d={'M42 '+y(max*n/4)+'H688'} className="gridline"/><text x="5" y={y(max*n/4)+4}>{kind==='cost'?money(max*n/4):compact(Math.round(max*n/4))}</text></g>)}
-      <path d={line+' L'+x(data.length-1)+',139 H'+x(0)+' Z'} fill={'url(#'+id+')'}/><path d={line} fill="none" stroke="var(--brand)" strokeWidth="2.4" vectorEffect="non-scaling-stroke"/>
+      <path d={line+' L'+x(data.length-1)+',139 H'+x(0)+' Z'} fill={'url(#'+id+')'}/><path d={line} fill="none" stroke="var(--brand)" strokeWidth="2.2" vectorEffect="non-scaling-stroke"/>
       {kind==='activity' && <path d={smooth(data.map((b,i)=>[x(i),y(b.failed)]))} fill="none" stroke="var(--red)" strokeDasharray="5 3" strokeWidth="1.8" vectorEffect="non-scaling-stroke"/>}
-      {[0,2,4,6,8,10,12].map(i=><text key={i} x={x(i-.5)} y="162" textAnchor="middle">{tick(i)}</text>)}
+      {[0,2,4,6,8,10,12].map(i=><text className="time-tick" key={i} x={x(i-.5)} y="162" textAnchor="middle">{tick(i)}</text>)}
       {data.map((p,i)=><g key={p.time}>
 
         <rect x={x(i-.5)} y="10" width={646/data.length} height="134" fill="transparent" onPointerEnter={()=>setIndex(i)} onClick={()=>setIndex(i)}/>
@@ -91,8 +98,8 @@ export function Chart({data,kind='activity'}:{data:Bucket[];kind?:'activity'|'co
 
 export function Copy({value,label}:{value:string;label:string}){
   const [state,set]=useState('')
-  return <button type="button" className="link copy" onClick={async()=>{
-    try{await navigator.clipboard.writeText(value);set('Copied')}catch{set('Clipboard unavailable')}
+  return <button type="button" className="link copy" aria-live="polite" onClick={async()=>{
+    try{await navigator.clipboard.writeText(value);set('Copied '+label)}catch{set('Clipboard unavailable')}
     window.setTimeout(()=>set(''),1800)
   }}>{state||'Copy '+label}</button>
 }

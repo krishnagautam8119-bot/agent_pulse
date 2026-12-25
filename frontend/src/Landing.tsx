@@ -1,4 +1,5 @@
-import { session, standalone, themeKey } from './session'
+import { providers, ProviderMark } from './ProviderMark'
+import { session, standalone, applyAppearance, themeKey } from './session'
 import { useState, useEffect } from 'react'
 import { Brand, ThemeButton } from './navigation'
 import { brand } from './brand'
@@ -63,7 +64,11 @@ client.send(client.event(**span,
           {message}
         </button>
       </div>
-      <pre tabIndex={0}>
+      <pre
+        tabIndex={0}
+        role="region"
+        aria-label="Python example, scroll horizontally for longer lines"
+      >
         <code>
           {example
             .split(/(".*?"|\b(?:from|import|Client|send|event|dict|round)\b)/g)
@@ -130,7 +135,7 @@ function Figure({ index }: { index: number }) {
     <figure className={'figure fig' + index}>
       <figcaption>
         <span>Release pipeline / Demo</span>
-        <span>0{index + 1} — 04</span>
+        <span>{['Handoffs', 'Span duration', 'Selective retry', 'Usage'][index]}</span>
       </figcaption>
       {index === 0 ? (
         <ol>
@@ -145,6 +150,11 @@ function Figure({ index }: { index: number }) {
       ) : index === 1 ? (
         <>
           <div className="water">
+            <div className="time-ruler" aria-hidden="true">
+              <span>0 s</span>
+              <span>1.21</span>
+              <span>2.42 s</span>
+            </div>
             {sample.slice(0, 4).map(([name, t], i) => (
               <button key={name} aria-pressed={selected === i} onClick={() => choose(i)}>
                 {name}
@@ -171,16 +181,21 @@ function Figure({ index }: { index: number }) {
         </>
       ) : index === 2 ? (
         <>
+          <div className="recovery-key">
+            <span>Step</span>
+            <span>First run</span>
+            <span>Recovery</span>
+          </div>
           <div className="rail-demo">
             {sample.map(([name], i) => (
               <div key={name}>
-                <span>0{i + 1}</span>
-                {name}
-                <small>{i < 3 ? 'Reused' : 'Ran again'}</small>
+                <strong>{name}</strong>
+                <small>{i < 3 ? 'Complete' : i === 3 ? 'Timeout' : 'Blocked'}</small>
+                <small>{i < 3 ? 'Reused' : i === 3 ? 'Retried' : 'Executed'}</small>
               </div>
             ))}
           </div>
-          <p>Recovered · 3 saved outputs · 3 steps executed</p>
+          <p>Recovered · 3 outputs reused · 3 steps executed</p>
         </>
       ) : (
         <>
@@ -213,7 +228,7 @@ export function Landing() {
   const [dark, theme] = useState(localStorage.getItem(themeKey()) === 'dark')
   const [menu, open] = useState(false)
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    applyAppearance(dark)
   }, [dark])
   const member = !!session || standalone
   const start = member ? '/console#overview' : '/signup'
@@ -224,7 +239,15 @@ export function Landing() {
     document.getElementById(id)?.scrollIntoView({ block: 'start' })
   }
   return (
-    <div className="marketing">
+    <div
+      className="marketing"
+      onKeyDown={(e) => {
+        if (menu && e.key === 'Escape') {
+          open(false)
+          document.querySelector<HTMLElement>('.hamb')?.focus()
+        }
+      }}
+    >
       <header>
         <div className="bound">
           <Brand />
@@ -260,7 +283,13 @@ export function Landing() {
               aria-controls="public-navigation"
               aria-expanded={menu}
               className="hamb"
-              onClick={() => open(!menu)}
+              onClick={() => {
+                open(!menu)
+                if (!menu)
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLElement>('#public-navigation button')?.focus(),
+                  )
+              }}
             >
               {menu ? <X /> : <Menu />}
             </button>
@@ -330,15 +359,9 @@ export function Landing() {
               before it can run a model.
             </p>
             <div className="providers-line">
-              {[
-                'OpenAI Codex',
-                'Google Gemini',
-                'Anthropic Claude',
-                'Perplexity',
-                'Grok',
-                'Ollama',
-              ].map((name) => (
+              {providers.map((name) => (
                 <a key={name} href="/console#integrations">
+                  <ProviderMark name={name} />
                   {name}
                   <ArrowUpRight size={14} />
                 </a>
@@ -391,7 +414,8 @@ export function Landing() {
       </main>
       <footer className="bound">
         <Brand />
-        <span>{brand.category}</span>
+        <span>{brand.tagline}</span>
+        <button onClick={() => jump('Documentation')}>Python SDK</button>
         <a href="/docs">API reference</a>
         <a href={explore('network/showcase')}>Demo</a>
       </footer>

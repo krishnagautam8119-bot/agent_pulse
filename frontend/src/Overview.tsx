@@ -16,7 +16,7 @@ export function ExecutionTable({
 }) {
   if (!spans.length) return <Empty>No executions match this selection.</Empty>
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" role="region" aria-label="Execution spans" tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -61,13 +61,14 @@ function Spark({ values }: { values: number[] }) {
   if (values.filter(Boolean).length < 3) return null
   const peak = Math.max(...values)
   return (
-    <svg className="spark" aria-hidden="true" viewBox="0 0 100 24">
+    <svg className="spark" aria-hidden="true" viewBox="-3 -2 105 27">
       <polyline
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.6"
-        points={values.map((n, i) => i * 9 + ',' + (22 - (n / peak) * 20)).join(' ')}
+        strokeWidth="1.8" strokeLinejoin="round"
+        points={values.map((n, i) => i * 99 / (values.length - 1) + ',' + (22 - (n / peak) * 20)).join(' ')}
       />
+      <circle cx="99" cy={22-values[values.length-1]/peak*20} r="2.6" fill="currentColor"/>
     </svg>
   )
 }
@@ -267,7 +268,7 @@ export function Overview({
           )}
         </Panel>
         <Panel
-          title="Needs attention"
+          className={groups.length?"actionable":""} title="Needs attention"
           sub="Unresolved incidents · latest 200 records, all dates"
           action={
             <a className="link" href="#incidents">

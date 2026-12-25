@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { memo, useState, useEffect, useRef } from 'react'
 import {
   Workflow,
   ScanSearch,
@@ -26,7 +26,7 @@ const position = [
 const routes = position
   .slice(1)
   .map(([x, y], i) => 'M' + position[i].join(' ') + ' L' + x + ' ' + y)
-function Hardware() {
+const Hardware = memo(function Hardware() {
   return (
     <svg aria-hidden="true" width="0" height="0" style={{ position: 'absolute' }}>
       <defs>
@@ -46,7 +46,9 @@ function Hardware() {
           <stop stopColor="#d1ccc1" />
           <stop offset=".1" stopColor="#878982" />
           <stop offset=".48" stopColor="#f4f3ee" />
-          <stop offset=".53" stopColor="#989991" />
+          <stop offset=".50" stopColor="#fbfaf1" />
+          <stop offset=".53" stopColor="#777a73" />
+          <stop offset=".72" stopColor="#b4b5aa" />
           <stop offset=".88" stopColor="#cbc9be" />
           <stop offset="1" stopColor="#8d9089" />
         </linearGradient>
@@ -58,6 +60,14 @@ function Hardware() {
         <g id="module">
           <use href="#base" y="9" fill="url(#edge)" />
           <use href="#base" y="6" fill="url(#alloy)" />
+          <use
+            href="#base"
+            y="4.5"
+            fill="url(#alloy)"
+            stroke="#171b18"
+            strokeOpacity=".35"
+            strokeWidth=".6"
+          />
           <use href="#base" y="3" fill="#111511" />
           <use href="#base" fill="url(#edge)" />
           <use href="#face" fill="url(#graphite)" stroke="url(#alloy)" strokeWidth="1.2" />
@@ -68,7 +78,7 @@ function Hardware() {
             stroke="#ffffff"
             strokeOpacity=".18"
           />
-          <path d="M18 52l14 7.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+          <path d="M18 52l14 7.5" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
           {Array.from({ length: 9 }, (_, i) => (
             <path
               key={i}
@@ -81,7 +91,7 @@ function Hardware() {
       </defs>
     </svg>
   )
-}
+})
 const agents = [
   ['Router', Workflow, 'Set the release checklist as the objective.', 180],
   ['Research', ScanSearch, 'Gather the repository requirements.', 640],
@@ -103,6 +113,22 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
     matchMedia('(prefers-reduced-motion: reduce)').matches ? 4 : 0,
   )
   const [play, toggle] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [dismissed, dismiss] = useState(false)
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss(true)
+    }
+    window.addEventListener('keydown', escape)
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const stop = () => {
+      if (reduce.matches) toggle(false)
+    }
+    reduce.addEventListener('change', stop)
+    return () => {
+      window.removeEventListener('keydown', escape)
+      reduce.removeEventListener('change', stop)
+    }
+  }, [])
   const [pick, inspect] = useState<number>()
   const [visible, show] = useState(!document.hidden)
   useEffect(() => {
@@ -141,6 +167,8 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
   return (
     <section
       ref={box}
+      data-muted={dismissed}
+      data-phase={failed ? 'failed' : done ? 'done' : step > 4 ? 'recovery' : 'running'}
       className={'sim' + (compact ? ' compact-sim' : '')}
       aria-label="Interactive execution simulation"
     >
@@ -180,24 +208,36 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
             />
           </g>
           {routes.map((d, i) => (
-            <g key={d} className={i < active && !(failed && i >= 3) ? 'live' : ''}>
-              <path stroke="currentColor" strokeWidth="1.5" d={d} />
-              <path stroke="currentColor" strokeWidth=".6" transform="translate(0 5)" d={d} />
-              {i < active && (
-                <circle
-                  cx={(position[i][0] + position[i + 1][0]) / 2}
-                  cy={(position[i][1] + position[i + 1][1]) / 2}
-                  r="3"
-                  fill="currentColor"
-                />
-              )}
-              {play && !failed && i === active && (
+            <g
+              key={d}
+              className={
+                i >= active
+                  ? failed
+                    ? 'blocked'
+                    : 'waiting'
+                  : step > 4 && i < 2
+                    ? 'reused'
+                    : 'live'
+              }
+            >
+              <path className="route-line" stroke="currentColor" strokeWidth="2" d={d} />
+              <path
+                transform={`translate(${(position[i][0] + position[i + 1][0]) / 2} ${(position[i][1] + position[i + 1][1]) / 2}) rotate(${i < 2 ? -28 : i === 2 ? 34 : 152})`}
+                d="M-4 -4L3 0L-4 4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {play && visible && inView && !failed && !done && i === active - 1 && (
                 <path
                   className="pulse-line"
                   pathLength="100"
-                  strokeDasharray="7 93"
+                  strokeDasharray="6 94"
                   stroke="var(--accent2)"
-                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeWidth="6"
                   d={d}
                 />
               )}
@@ -207,38 +247,57 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
         {agents.map(([name, Symbol, description, ms], i) => {
           const s = state(i)
           return (
-            <button
-              type="button"
+            <div
+              className="station"
               key={name}
-              data-state={s}
-              aria-pressed={pick === i}
-              title={description + (i < active || s === 'Failed' ? ' · ' + ms + ' ms' : '')}
               style={{ left: position[i][0] / 6.5 + '%', top: position[i][1] / 4.45 + '%' }}
-              onClick={() => {
-                toggle(false)
-                inspect(pick === i ? undefined : i)
-              }}
             >
-              <svg viewBox="0 0 140 100" className="chip" aria-hidden="true">
-                <use href="#module" />
-                <g transform="matrix(1.12 .6 -1.12 .6 70 24)">
-                  <Symbol size={24} color="#fffdf4" strokeWidth={1.7} />
-                </g>
-              </svg>
-              <span>{name}</span>
-              <small>
-                {s === 'Complete' ? (
-                  <Check />
-                ) : s === 'Failed' ? (
-                  <AlertTriangle />
-                ) : s === 'Reused' ? (
-                  <RefreshCw />
-                ) : (
-                  <Timer />
-                )}
-                {s === 'Complete' ? ms + ' ms' : s}
-              </small>
-            </button>
+              <button
+                type="button"
+                data-state={s}
+                aria-pressed={pick === i}
+                onMouseEnter={() => dismiss(false)}
+                onFocus={() => dismiss(false)}
+                aria-describedby={'step-tip-' + i}
+
+                onClick={() => {
+                  toggle(false)
+                  inspect(pick === i ? undefined : i)
+                }}
+              >
+                <svg viewBox="0 0 140 100" className="chip" aria-hidden="true">
+                  <use href="#module" />
+                  <g transform="matrix(1.12 .6 -1.12 .6 70 24)">
+                    <Symbol size={24} color="#fffdf4" strokeWidth={1.7} />
+                  </g>
+                </svg>
+                <span>{name}</span>
+
+                <small>
+                  {s === 'Complete' ? (
+                    <Check />
+                  ) : s === 'Failed' ? (
+                    <AlertTriangle />
+                  ) : s === 'Reused' ? (
+                    <RefreshCw />
+                  ) : (
+                    <Timer />
+                  )}
+                  {s === 'Complete' ? ms + ' ms' : s}
+                </small>
+              </button>
+              <b id={'step-tip-' + i} role="tooltip">
+                {s === 'Blocked'
+                  ? 'Waiting for Coding to recover.'
+                  : s === 'Failed'
+                    ? 'Timeout at 1,220 ms. Retry this step.'
+                    : s === 'Reused'
+                      ? 'Output kept from the first attempt.'
+                      : s === 'Complete'
+                        ? 'Complete. ' + description
+                        : description}
+              </b>
+            </div>
           )
         })}
       </div>
@@ -279,7 +338,7 @@ export function Simulation({ compact = false }: { compact?: boolean }) {
               ? agents[pick][2] +
                 (pick < active || state(pick) === 'Failed' ? ' · ' + agents[pick][3] + ' ms' : '')
               : failed
-                ? '1,220 ms · 3 results available for reuse.'
+                ? '2 steps blocked · 3 results safe to reuse.'
                 : done
                   ? 'Verification passed. The report is ready.'
                   : agents[detail][2]}

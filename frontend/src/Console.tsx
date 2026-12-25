@@ -1,3 +1,4 @@
+import { providers, ProviderMark } from './ProviderMark'
 import { brand } from './brand'
 import { Account } from './Auth'
 import {
@@ -6,6 +7,7 @@ import {
   session,
   authorization,
   envKey,
+  applyAppearance,
   themeKey,
   profile,
   type Profile,
@@ -49,11 +51,12 @@ export default function App({ person: initial }: { person?: Profile }) {
   const [dark, setDark] = useState(() => localStorage.getItem(themeKey()) === 'dark')
   function toggle() {
     localStorage.setItem(themeKey(), dark ? 'light' : 'dark')
-    if (person) void profile({ dark: !dark }).catch(() => setNotice('Theme saved on this device only.'))
+    if (person)
+      void profile({ dark: !dark }).catch(() => setNotice('Theme saved on this device only.'))
     setDark(!dark)
   }
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    applyAppearance(dark)
   }, [dark])
   const [env, setEnv] = useState<Environment>(() => {
     if (guest) return 'demo'
@@ -84,12 +87,23 @@ export default function App({ person: initial }: { person?: Profile }) {
   }, [collapsed])
   const [mobile, setMobile] = useState(false)
   useEffect(() => {
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobile(false)
+    if (!mobile) return
+    const desktop = matchMedia('(min-width: 941px)')
+    const close = () => setMobile(false)
+    const content = document.querySelector<HTMLElement>('.workspace')!
+    const trigger = document.querySelector<HTMLElement>('.mobile-menu')
+    content.inert = true
+    const skip = document.querySelector<HTMLElement>('.skip')
+    if (skip) skip.inert = true
+    document.querySelector<HTMLElement>('#side [aria-current]')?.focus()
+    desktop.addEventListener('change', close)
+    return () => {
+      desktop.removeEventListener('change', close)
+      content.inert = false
+      if (skip) skip.inert = false
+      if (!desktop.matches && !modal.current?.open) trigger?.focus({ preventScroll: true })
     }
-    addEventListener('keydown', escape)
-    return () => removeEventListener('keydown', escape)
-  }, [])
+  }, [mobile])
   const [dialog, setDialog] = useState<'search' | 'notifications' | 'reset' | 'create' | null>(null)
   const [query, setQuery] = useState('')
   const [scenario, setScenario] = useState('success')
@@ -185,6 +199,7 @@ export default function App({ person: initial }: { person?: Profile }) {
       if (e.key === 'Escape') setMobile(false)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setMobile(false)
         setQuery('')
         setDialog('search')
       }
@@ -239,7 +254,9 @@ export default function App({ person: initial }: { person?: Profile }) {
     let closed = false
     let failures = 0
     function connect() {
-      ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws')
+      ws = new WebSocket(
+        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
+      )
       ws.onopen = () => {
         if (!closed && !standalone) ws?.send(authorization(env === 'demo'))
       }
@@ -316,7 +333,8 @@ export default function App({ person: initial }: { person?: Profile }) {
     let polls = 0
     const polling = window.setInterval(() => {
       if (document.hidden) return
-      const interval = ws?.readyState === WebSocket.OPEN ? 20 : Math.min(10, 2 ** Math.min(failures, 4))
+      const interval =
+        ws?.readyState === WebSocket.OPEN ? 20 : Math.min(10, 2 ** Math.min(failures, 4))
       if (++polls % interval === 0) reload()
     }, 1500)
     return () => {
@@ -368,7 +386,8 @@ export default function App({ person: initial }: { person?: Profile }) {
       if (path === '/demo/reset') invalidateDemo()
       else reload()
       markFailed(false)
-      setNotice(description)
+      // Showcase already announces execution changes through the live stage header.
+      setNotice(show && env === 'demo' && result.trace_id ? '' : description)
       return result
     } catch (e) {
       markFailed(true)
@@ -421,6 +440,15 @@ export default function App({ person: initial }: { person?: Profile }) {
     const span = spanByAgent.get(a.id)
     return { ...a, status: span?.status || ('idle' as const) }
   })
+  const needle = query.trim().toLowerCase()
+  const pageHits =
+    dialog === 'search' ? pages.filter((p) => p.join(' ').toLowerCase().includes(needle)) : []
+  const runHits =
+    dialog === 'search' && needle
+      ? (data?.workflows
+          .filter((w) => (w.label + ' ' + w.trace_id).toLowerCase().includes(needle))
+          .slice(0, 8) ?? [])
+      : []
   const theme = <ThemeButton dark={dark} toggle={toggle} />
   return (
     <div className={'shell ' + (collapsed ? 'collapsed ' : '') + (show ? 'show' : '')}>
@@ -444,6 +472,15 @@ export default function App({ person: initial }: { person?: Profile }) {
       <aside id="side" className={'sidebar ' + (mobile ? 'mobile-open' : '')}>
         <div className="brand">
           <Brand />
+          {mobile && (
+            <button
+              className="icon-button"
+              aria-label="Close sidebar"
+              onClick={() => setMobile(false)}
+            >
+              <Icon name="close" />
+            </button>
+          )}
           <button
             className="icon-button collapse-toggle"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -464,7 +501,11 @@ export default function App({ person: initial }: { person?: Profile }) {
             }
           >
             <option value={standalone ? 'local' : 'private'}>
-              {standalone ? 'Local workspace' : session ? 'Personal workspace' : 'Sign in to workspace'}
+              {standalone
+                ? 'Local workspace'
+                : session
+                  ? 'Personal workspace'
+                  : 'Sign in to workspace'}
             </option>
             {!standalone && <option value="guest">Guest simulation</option>}
           </select>
@@ -500,7 +541,8 @@ export default function App({ person: initial }: { person?: Profile }) {
             <Icon name="layers" />
           </span>
           <span>
-            {guest ? 'Demo' : standalone ? 'Local' : 'Personal'} workspace<small>{brand.name}</small>
+            {guest ? 'Demo' : standalone ? 'Local' : 'Personal'} workspace
+            <small>{brand.name}</small>
           </span>
           <Icon name="right" size={14} />
         </a>
@@ -518,7 +560,9 @@ export default function App({ person: initial }: { person?: Profile }) {
               <Icon name="panel" size={18} />
             </button>
             <span className="crumb-root">
-              <a href={'#' + (sections.find((g) => g[0] === section)?.[1] || 'overview')}>{section}</a>
+              <a href={'#' + (sections.find((g) => g[0] === section)?.[1] || 'overview')}>
+                {section}
+              </a>
             </span>
             <Icon name="right" size={13} />
             <strong>{current[1]}</strong>
@@ -635,9 +679,10 @@ export default function App({ person: initial }: { person?: Profile }) {
                 <Dot tone={connected ? 'green' : 'amber'} />
                 {connected ? 'Live' : 'Connecting'}
               </span>
-              {!show && !['settings', 'integrations', 'traces', 'incidents'].includes(route.key) && (
-                <Range value={minutes} onChange={setMinutes} />
-              )}
+              {!show &&
+                !['settings', 'integrations', 'traces', 'incidents'].includes(route.key) && (
+                  <Range value={minutes} onChange={setMinutes} />
+                )}
               {local && (
                 <button
                   className="primary"
@@ -649,7 +694,11 @@ export default function App({ person: initial }: { person?: Profile }) {
                 </button>
               )}
               {env === 'demo' && (
-                <button className="primary" disabled={busy || pending} onClick={() => void launch()}>
+                <button
+                  className="primary"
+                  disabled={busy || pending}
+                  onClick={() => void launch()}
+                >
                   <Icon name="play" size={15} /> Launch Workflow
                 </button>
               )}
@@ -681,7 +730,10 @@ export default function App({ person: initial }: { person?: Profile }) {
                   className="control guide"
                   disabled={pending || health?.status !== 'ready'}
                   onClick={() =>
-                    void create(guidedTask, crypto.randomUUID(), { agent: 'coding', kind: 'execution' })
+                    void create(guidedTask, crypto.randomUUID(), {
+                      agent: 'coding',
+                      kind: 'execution',
+                    })
                   }
                 >
                   <Icon name="bolt" />
@@ -722,8 +774,12 @@ export default function App({ person: initial }: { person?: Profile }) {
                   <Icon name="bolt" size={16} />
                 </span>
                 <div>
-                  <strong>Demo controls</strong>
-                  <small>Simulated agents · real telemetry</small>
+                  <strong>{show ? 'Guided demo' : 'Demo controls'}</strong>
+                  <small>
+                    {show
+                      ? 'Watch Coding fail, then retry without rerunning earlier steps.'
+                      : 'Simulated agents · real telemetry'}
+                  </small>
                 </div>
               </div>
               <div className="demo-actions">
@@ -786,25 +842,20 @@ export default function App({ person: initial }: { person?: Profile }) {
                   <Icon name="integrations" size={26} />
                   <h2>Provider directory</h2>
                   <p>
-                    Simulation runs without model calls. Sign in to check configuration and permissions.
-                    Real provider usage may incur charges.
+                    Simulation runs without model calls. Sign in to check configuration and
+                    permissions. Real provider usage may incur charges.
                   </p>
                   <a className="link" href="/console#integrations">
                     Sign in for provider integrations →
                   </a>
                 </div>
-                {[
-                  'OpenAI Codex',
-                  'Google Gemini',
-                  'Anthropic Claude',
-                  'Perplexity',
-                  'Grok',
-                  'Ollama',
-                ].map((name, i) => (
+                {providers.map((name, i) => (
                   <div key={name}>
-                    <Icon name={i === 5 ? 'terminal' : 'globe'} />
+                    <ProviderMark name={name} />
                     <strong>{name}</strong>
-                    <small>{i === 5 ? 'Local inference' : i === 0 ? 'Codex CLI' : 'Cloud API'}</small>
+                    <small>
+                      {i === 5 ? 'Local inference' : i === 0 ? 'Codex CLI' : 'Cloud API'}
+                    </small>
                   </div>
                 ))}
                 <a href="/docs">
@@ -817,7 +868,7 @@ export default function App({ person: initial }: { person?: Profile }) {
             ))}
           {error && (
             <div className="error" role="alert">
-              {error}{' '}
+              <strong>Couldn’t refresh telemetry.</strong> {error}{' '}
               <button className="link" onClick={reload}>
                 Retry
               </button>
@@ -897,7 +948,9 @@ export default function App({ person: initial }: { person?: Profile }) {
                   <div className="actions">
                     <button
                       className="control"
-                      onClick={() => open(networkTrace.data!.spans[0]?.trace_id || selectedWorkflow.id)}
+                      onClick={() =>
+                        open(networkTrace.data!.spans[0]?.trace_id || selectedWorkflow.id)
+                      }
                     >
                       Open trace <Icon name="arrow" size={14} />
                     </button>
@@ -990,7 +1043,10 @@ export default function App({ person: initial }: { person?: Profile }) {
                 </details>
               )}
               {!!networkTrace.data?.events.length && !show && (
-                <Panel title="Workflow activity" sub="Latest recorded handoffs and execution events">
+                <Panel
+                  title="Workflow activity"
+                  sub="Latest recorded handoffs and execution events"
+                >
                   <div className="list">
                     {networkTrace.data.events
                       .slice(-8)
@@ -1093,11 +1149,7 @@ export default function App({ person: initial }: { person?: Profile }) {
                     <span>Profile, provider and password</span>
                     <button
                       className="link"
-                      onClick={() =>
-                        document
-                          .getElementById('profile-menu-trigger')
-                          ?.click()
-                      }
+                      onClick={() => document.getElementById('profile-menu-trigger')?.click()}
                     >
                       Open account
                     </button>
@@ -1118,7 +1170,9 @@ export default function App({ person: initial }: { person?: Profile }) {
                           : 'Private workspace'}
                   </dd>
                   <dt>Telemetry</dt>
-                  <dd>{connected ? 'Streaming via WebSocket' : 'Reconnecting · polling available'}</dd>
+                  <dd>
+                    {connected ? 'Streaming via WebSocket' : 'Reconnecting · polling available'}
+                  </dd>
                   <dt>Ingestion endpoint</dt>
                   <dd>
                     <code>{location.origin}/api/telemetry</code>
@@ -1186,7 +1240,12 @@ export default function App({ person: initial }: { person?: Profile }) {
       >
         <div className="dialog-content">
           {dialog === 'create' && (
-            <Composer health={health} pending={pending} close={() => setDialog(null)} submit={create} />
+            <Composer
+              health={health}
+              pending={pending}
+              close={() => setDialog(null)}
+              submit={create}
+            />
           )}
           {dialog === 'search' && (
             <>
@@ -1208,33 +1267,30 @@ export default function App({ person: initial }: { person?: Profile }) {
                 </button>
               </div>
               <div className="dialog-list">
-                {pages
-                  .filter((p) => p.join(' ').toLowerCase().includes(query.toLowerCase()))
-                  .map(([key, label]) => (
-                    <button className="list-row full-button" key={key} onClick={() => go(key)}>
-                      <Icon name={key} size={16} />
-                      <span className="list-main">{label}</span>
-                      <Icon name="arrow" size={14} />
-                    </button>
-                  ))}
-                {query.trim() &&
-                  data?.workflows
-                    .filter((w) =>
-                      (w.label + ' ' + w.trace_id).toLowerCase().includes(query.toLowerCase()),
-                    )
-                    .slice(0, 8)
-                    .map((w) => (
-                      <button
-                        className="list-row full-button"
-                        key={w.id}
-                        onClick={() => open(w.trace_id)}
-                      >
-                        <Icon name="traces" size={16} />
-                        <span className="list-main">
-                          {w.label} · {w.trace_id}
-                        </span>
-                      </button>
-                    ))}
+                {!pageHits.length && !runHits.length && (
+                  <div role="status">
+                    <Empty>No matches. Try a page name or part of a trace ID.</Empty>
+                  </div>
+                )}
+                {pageHits.map(([key, label]) => (
+                  <button className="list-row full-button" key={key} onClick={() => go(key)}>
+                    <Icon name={key} size={16} />
+                    <span className="list-main">{label}</span>
+                    <Icon name="arrow" size={14} />
+                  </button>
+                ))}
+                {runHits.map((w) => (
+                  <button
+                    className="list-row full-button"
+                    key={w.id}
+                    onClick={() => open(w.trace_id)}
+                  >
+                    <Icon name="traces" size={16} />
+                    <span className="list-main">
+                      {w.label} · {w.trace_id}
+                    </span>
+                  </button>
+                ))}
               </div>
             </>
           )}

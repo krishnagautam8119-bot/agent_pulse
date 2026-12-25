@@ -2,17 +2,9 @@ import { Markdown } from './Reports'
 import { Inference, output, type Preview } from './Local'
 import { timing, displayState } from './evidence'
 import { useClock } from './clock'
-const roles: Record<string, string> = {
-  orchestrator: 'network',
-  research: 'research',
-  planning: 'layers',
-  coding: 'terminal',
-  verification: 'verify',
-  reporting: 'analytics',
-}
 import { useMemo, useRef, useState, useEffect, type PointerEvent } from 'react'
 import { elapsed, money, number, title, type Agent, type Event, type Span } from './model'
-import { Badge, Empty, Icon, Panel } from './ui'
+import { AgentIcon, Badge, Empty, Icon, Panel } from './ui'
 
 export function Network({
   agents,
@@ -229,8 +221,8 @@ export function Network({
                       }
                     />
                     {motion && !ended && !paused && edge.status === 'running' && (
-                      <circle className="packet" r="4" fill="var(--brand)">
-                        <animateMotion dur=".65s" repeatCount="indefinite" path={route} />
+                      <circle className="packet" r="3.5" fill="var(--accent2)">
+                        <animateMotion dur=".85s" repeatCount="indefinite" path={route} />
                       </circle>
                     )}
                   </g>
@@ -284,7 +276,7 @@ export function Network({
                               : 'var(--link)'
                       }
                     >
-                      <Icon name={roles[agent.id] || 'token'} />
+                      <AgentIcon id={agent.id}/>
                     </g>
                     <text x="39" y="27">
                       {agent.name.length > 14 ? agent.name.slice(0, 13) + '…' : agent.name}
