@@ -21,10 +21,10 @@ from pydantic import BaseModel, Field
 from .tasks import routes as task_routes
 from .providers import PROVIDERS
 from .recovery import recoveries, attach_recoveries
-from .local import Local, interrupt_stale, ORDER
+from .local import Local, interrupt_stale, ORDER, configured_models
 from .ollama import InferenceError
 from .demo import Demo, REQUESTS, seed
-from .read import WORKFLOWS, dataset, diagnose
+from .read import WORKFLOWS, dataset, diagnose, incident_evidence
 from .store import Event, db, ingest, initialize, rows
 
 Environment = Literal["demo", "local", "external"]
@@ -278,6 +278,7 @@ def trace(trace_id: str, environment: Environment = "demo"):
             for item in related:
                 item.update(label=workflow["label"], workflow_status=workflow["status"])
         attach_recoveries(conn, environment, related)
+        incident_evidence(related, spans, environment)
         plan = None
         if environment == "local":
             plan = conn.execute("SELECT config FROM fault_plans WHERE trace_id=?", (trace_id,)).fetchone()
@@ -355,6 +356,8 @@ class Fault(BaseModel):
 
 
 class LocalLaunch(BaseModel):
+    fallback: bool = Field(default=False, strict=True)
+    models: dict[str, str] = Field(default_factory=dict, max_length=6)
     failure: Fault | None = None
     task: str = Field(min_length=1, max_length=1400)
     request_id: str | None = Field(default=None, min_length=1, max_length=80)
@@ -368,7 +371,7 @@ async def local_health():
         await scope().local.client.check()
     except InferenceError as exc:
         status = exc.category
-    return dict(status=status, model=scope().local.client.model, active=scope().local.active, preview=scope().local.preview)
+    return dict(status=status, models=configured_models(scope().local.client.model), model=scope().local.client.model, active=scope().local.active, preview=scope().local.preview)
 
 
 @app.post("/api/local/launch", status_code=202)
@@ -376,7 +379,7 @@ async def local_launch(body: LocalLaunch):
     if not body.task.strip():
         raise HTTPException(422, "Enter a task.")
     authorize("ollama", True)
-    return {"trace_id": await scope().local.launch(body.task.strip(), key=body.request_id, failure=body.failure.model_dump() if body.failure else None)}
+    return {"trace_id": await scope().local.launch(body.task.strip(), key=body.request_id, models=body.models, fallback=body.fallback, failure=body.failure.model_dump() if body.failure else None)}
 
 
 @app.post("/api/local/retry/{trace_id}", status_code=202)

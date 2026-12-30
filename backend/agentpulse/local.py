@@ -1,5 +1,7 @@
 """Sequential local workflow runner. Only committed spans may supply a handoff."""
 import asyncio
+import os
+from copy import copy
 import json
 from time import perf_counter
 from uuid import uuid4
@@ -70,6 +72,18 @@ def interrupt_stale(conn):
         ingest(conn, event(run, agent, "workflow", "failed", parent=row["parent_span_id"]))
 
 
+def configured_models(default):
+    extras = os.getenv("AGENTPULSE_LOCAL_MODELS", "").split(",")
+    return list(dict.fromkeys([default] + [name.strip() for name in extras
+        if name.strip() and len(name.strip()) <= 128 and "cloud" not in name.lower()]))
+
+
+def plan_key(plan):
+    if "_backup" not in plan and len(set(plan.values())) == 1:
+        return plan[ORDER[0]]
+    return json.dumps(plan, sort_keys=True, separators=(",", ":"))
+
+
 class Local:
     def __init__(self, publish):
         self.publish = publish
@@ -81,7 +95,7 @@ class Local:
     def busy(self):
         return bool(self.active or self.diagnosing)
 
-    def begin(self, conn, run, agent, refs, outputs, objective):
+    def begin(self, conn, run, agent, refs, outputs, objective, plan):
         index = ORDER.index(agent)
         parent = None
         messages = []
@@ -92,16 +106,24 @@ class Local:
                                                 metadata={"from": prior, "source": refs.get(prior, run)})))
         payload = {"task": objective, "upstream": {k: v["text"][:850] for k, v in outputs.items()}}
         messages.append(ingest(conn, event(run, agent, "start", parent=parent,
-                                            metadata={"input": payload, "model": self.client.model})))
+                                            metadata={"input": payload, "model": plan[agent]})))
         return payload, parent, messages
 
-    async def launch(self, objective="", original=None, key=None, failure=None):
+    async def launch(self, objective="", original=None, key=None, failure=None, models=None, fallback=False):
+        allowed = configured_models(self.client.model)
+        def resolve(overrides):
+            if any(a not in ORDER or m not in allowed for a, m in overrides.items()):
+                raise HTTPException(422, "Unknown agent or unavailable model assignment.")
+            return {a: overrides.get(a, self.client.model) for a in ORDER}
+        plan = resolve(models or {})
+        if fallback:
+            plan["_backup"] = self.client.model
         with db() as conn:
             if key:
                 prior = conn.execute("SELECT * FROM local_runs WHERE request_id=?", (key,)).fetchone()
                 if prior:
                     stored = conn.execute("SELECT config FROM fault_plans WHERE trace_id=?", (prior["trace_id"],)).fetchone()
-                    if objective != prior["task"] or (json.loads(stored[0]) if stored else None) != failure:
+                    if plan_key(plan) != prior["model"] or objective != prior["task"] or (json.loads(stored[0]) if stored else None) != failure:
                         raise HTTPException(409, "Request ID already used.")
                     return prior["trace_id"]
             if self.busy:
@@ -109,22 +131,30 @@ class Local:
             refs, outputs = {}, {}
             if original:
                 objective, refs, outputs = resume(conn, original)
+                saved = conn.execute("SELECT model FROM local_runs WHERE trace_id=?", (original,)).fetchone()[0]
+                stored_plan = json.loads(saved) if saved.startswith("{") else dict.fromkeys(ORDER, saved)
+                backup = stored_plan.pop("_backup", None)
+                plan = resolve(stored_plan)
+                if backup:
+                    if backup not in allowed:
+                        raise HTTPException(422, "Saved fallback model is no longer approved.")
+                    plan["_backup"] = backup
             run = uuid4().hex[:16]
             agent = ORDER[len(outputs)]
             conn.execute("INSERT INTO workflows VALUES (?,?,?,?,?,?,?,?)",
                          (run, objective[:90], "ollama", "local", now(), "running", original, agent if original else None))
             conn.execute("INSERT INTO local_runs VALUES (?,?,?,?,?)",
-                         (run, objective, self.client.model, key, json.dumps(refs)))
+                         (run, objective, plan_key(plan), key, json.dumps(refs)))
             if failure:
                 conn.execute("INSERT INTO fault_plans VALUES (?,?)", (run, json.dumps(failure)))
             messages = []
             if original:
                 messages.append(ingest(conn, event(run, agent, "retry", parent=None,
                     metadata={"retry_of": original, "reused": refs, "avoided": len(refs)})))
-            payload, parent, starts = self.begin(conn, run, agent, refs, outputs, objective)
+            payload, parent, starts = self.begin(conn, run, agent, refs, outputs, objective, plan)
         self.active = run
         self.cancelled = self.injected = False
-        self.task = asyncio.create_task(self.execute(run, original, objective, refs, outputs, payload, parent, failure))
+        self.task = asyncio.create_task(self.execute(run, original, objective, refs, outputs, payload, parent, failure, plan))
         for msg in messages+starts:
             await self.publish(msg)
         return run
@@ -136,12 +166,16 @@ class Local:
         if self.task:
             await self.task
 
-    async def infer(self, agent, payload, stream, first):
+    async def infer(self, agent, payload, stream, first, model):
+        client = self.client
+        if model != client.model:
+            client = copy(client)
+            client.model = model
         if first:
-            await self.client.check()
-        return await self.client.chat(ROLES[agent]+RULE, payload, stream)
+            await client.check()
+        return await client.chat(ROLES[agent]+RULE, payload, stream)
 
-    async def execute(self, run, original, objective, refs, outputs, payload, parent, failure):
+    async def execute(self, run, original, objective, refs, outputs, payload, parent, failure, plan):
         try:
             for index in range(len(outputs), len(ORDER)):
                 agent = ORDER[index]
@@ -151,6 +185,8 @@ class Local:
                 output = None
                 error = category = None
                 status = "success"
+                selected = plan[agent]
+                route = {}
 
                 async def stream(text):
                     nonlocal last
@@ -163,8 +199,22 @@ class Local:
                 try:
                     if self.cancelled:
                         raise asyncio.CancelledError
-                    self.request = asyncio.create_task(self.infer(agent, payload, stream, index == len(refs)))
-                    text, stats = await self.request
+                    backup = plan.get("_backup")
+                    check = bool(backup) or index == len(refs) or selected != plan[ORDER[index-1]]
+                    self.request = asyncio.create_task(self.infer(agent, payload, stream, check, selected))
+                    try:
+                        text, stats = await self.request
+                    except InferenceError as primary:
+                        if self.cancelled:
+                            raise asyncio.CancelledError
+                        if (not backup or selected == backup or last != -1
+                                or primary.category not in ("missing_model", "timeout")):
+                            raise
+                        route = dict(primary_model=selected, fallback_reason=primary.category,
+                                     primary_ms=round((perf_counter()-start)*1000))
+                        selected = backup
+                        self.request = asyncio.create_task(self.infer(agent, payload, stream, True, selected))
+                        text, stats = await self.request
                     if self.cancelled:
                         raise asyncio.CancelledError
                     output = {"agent": agent, "text": text}
@@ -183,7 +233,10 @@ class Local:
                 self.request = None
                 elapsed = round((perf_counter()-start)*1000)
                 self.preview = None
-                metadata = {"output": output, "category": category, "model": self.client.model, **stats}
+                if route.get("fallback_reason") == "timeout":
+                    # The first request may have generated unreported tokens.
+                    stats = {k: v for k, v in stats.items() if k not in ("prompt_eval_count", "eval_count")}
+                metadata = {"output": output, "category": category, **stats, **route, "model": selected}
                 if output is None:
                     metadata.pop("output")
                 finish = event(run, agent, "finish", status, parent=parent, duration_ms=elapsed,
@@ -194,7 +247,7 @@ class Local:
                     messages = [ingest(conn, finish)]
                     if terminal:
                         messages.append(ingest(conn, event(run, agent, "workflow", status, parent=parent,
-                                              metadata={"avoided": len(refs), "model": self.client.model})))
+                                              metadata={"avoided": len(refs), "model": plan_key(plan)})))
                         if original and status == "success":
                             conn.execute("""WITH RECURSIVE lineage(id) AS (
                                 SELECT ? UNION SELECT retry_of FROM workflows JOIN lineage ON workflows.id=lineage.id
@@ -203,7 +256,7 @@ class Local:
                                 AND trace_id IN (SELECT id FROM lineage)""", (original,))
                     else:
                         outputs[agent] = output
-                        payload, parent, starts = self.begin(conn, run, ORDER[index+1], refs, outputs, objective)
+                        payload, parent, starts = self.begin(conn, run, ORDER[index+1], refs, outputs, objective, plan)
                         messages.extend(starts)
                 for msg in messages:
                     await self.publish(msg)

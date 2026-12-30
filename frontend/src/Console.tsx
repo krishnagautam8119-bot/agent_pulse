@@ -396,10 +396,12 @@ export default function App({ person: initial }: { person?: Profile }) {
       setPending(false)
     }
   }
-  async function create(task: string, request_id: string, failure?: Failure) {
+  async function create(task: string, request_id: string, failure?: Failure, models?: Record<string,string>, fallback?: boolean) {
     const result = await action('/local/launch', 'Local workflow submitted', {
       task,
       request_id,
+      models,
+      fallback,
       failure,
     })
     if (result?.trace_id) {

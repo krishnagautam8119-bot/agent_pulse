@@ -1,7 +1,8 @@
 from math import ceil
 import json
 from datetime import datetime, timedelta, timezone
-from statistics import mean
+from statistics import mean, median
+from bisect import bisect_left
 
 from .store import rows
 
@@ -20,6 +21,29 @@ WORKFLOWS = """
 SPAN_SUMMARY = """SELECT trace_id, span_id, workflow_id, parent_span_id, agent_id,
     status, start_at, end_at, duration_ms, input_tokens, output_tokens, estimated_cost,
     error_message, environment FROM executions """
+
+
+def incident_evidence(incidents, spans, env):
+    # No extra database reads or raw payloads. Keep trace-scoped views scoped.
+    lookup = {}
+    completed = {}
+    for span in spans:
+        if span["environment"] != env:
+            continue
+        lookup[span["trace_id"], span["span_id"]] = span
+        if span["status"] == "success" and span["end_at"] and span["duration_ms"] is not None:
+            completed.setdefault(span["agent_id"], []).append((span["end_at"], span["duration_ms"]))
+    for samples in completed.values():
+        samples.sort()
+    for item in incidents:
+        span = lookup.get((item["trace_id"], item["span_id"]))
+        if span and span["agent_id"] != item["agent_id"]:
+            span = None
+        series = completed.get(item["agent_id"], [])
+        end = bisect_left(series, (span["start_at"],)) if span and span["start_at"] else 0
+        values = [ms for _, ms in series[max(0, end-20):end]]
+        item["evidence"] = dict(source=env, duration_ms=span["duration_ms"] if span else None,
+                                median_ms=median(values) if len(values)>=3 else None, samples=len(values))
 
 
 def dataset(conn, env, minutes, trace_id=None):
@@ -49,6 +73,7 @@ def dataset(conn, env, minutes, trace_id=None):
         "SELECT payload FROM telemetry WHERE environment=? ORDER BY timestamp DESC,rowid DESC LIMIT 25", (env,))]
     if trace_id:
         incidents = rows(conn, "SELECT * FROM incidents WHERE environment=? AND trace_id=? ORDER BY timestamp DESC", (env, trace_id))
+    incident_evidence(incidents, spans, env)
     result = summarize(spans, workflows, incidents, agents, events, start, end)
     result["environment"] = env
     if env == "local":

@@ -504,3 +504,18 @@ main:fullscreen{background:var(--canvas);overflow:auto;max-width:none}
  .spark{max-width:100%}
  .list-row meter{display:none}
 }
+
+.composer .routing{min-width:0;border-block:1px solid var(--border);padding:12px 0}
+.routing summary{cursor:pointer;font-weight:600}
+.routing .fault-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:12px 0}
+.routing label,.routing select{min-width:0;max-width:100%}
+.retry-value{padding:16px 0;border-block:1px solid var(--border);margin:16px 0;overflow-wrap:anywhere}
+.retry-value .impact-strip{margin:12px 0}
+.retry-value label{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.retry-value input{width:140px;max-width:100%;border:1px solid var(--border);border-radius:5px;background:var(--canvas);color:inherit;padding:8px}
+.retry-value p{font-size:12px;line-height:1.55;margin-bottom:0}
+.routing .backup-choice{display:flex;align-items:center;gap:10px;margin:14px 0 4px}.routing .backup-choice input{width:16px;height:16px;accent-color:currentColor}
+.diagnostic{margin:16px 0;padding:16px;border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere}
+.diagnostic .impact-strip{margin:12px 0;gap:12px}
+.diagnostic p{margin:6px 0 14px;font-size:13px;line-height:1.55}
+.diagnostic p:last-child{margin-bottom:0}

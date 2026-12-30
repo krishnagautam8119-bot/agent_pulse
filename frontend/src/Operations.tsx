@@ -1,3 +1,4 @@
+import {Diagnosis} from './Diagnosis'
 import {recoveryQuestion,recoveryFallback} from './recoveryEvidence'
 import {LocalAnalytics} from './Local'
 import {Signals} from './Signals'
@@ -44,7 +45,7 @@ export function Incidents({incidents,open,update,ask,target,retry,agents}:{targe
   const item=group?.find(i=>i.id===selected)||group?.[0]
   const index=agents.findIndex(a=>a.id===item?.agent_id)
   const blocked=retry&&index>=0&&item?.category!=='budget'?agents.slice(index+1):[]
-  const confirmed=item?.category.startsWith('injected')||item?.category==='restart'||item?.category==='truncated'
+  const confirmed=item?.evidence?.source==='local'&&(item.category.startsWith('injected')||item.category==='restart')
   return <>
     <div className="incident-filters">
       <span>{incidents.filter(i=>i.status==='open').length} open · {incidents.filter(i=>i.status==='acknowledged').length} acknowledged · {incidents.filter(i=>i.status==='resolved').length} resolved<br/>{matches.length} occurrences in {grouped.length} groups · {target||'latest 200 records'}</span>
@@ -73,10 +74,11 @@ export function Incidents({incidents,open,update,ask,target,retry,agents}:{targe
             <dl>
               <dt>Recorded at</dt><dd>{fullTime(item.timestamp)}</dd>
               <dt>Recorded span</dt><dd><a className="link" href={'#traces/'+encodeURIComponent(item.trace_id)}>{item.span_id} ↗</a></dd>
-              <dt>{confirmed?'Confirmed cause':'Inferred cause'}</dt><dd>{item.root_cause}</dd>
+              <dt>{confirmed?'Recorded cause':'Possible cause'}</dt><dd>{item.root_cause}</dd>
               {!!blocked.length&&<><dt>Blocked dependencies</dt><dd className="blocked-steps">{blocked.map(a=><span key={a.id}>↳ {a.name}</span>)}</dd></>}
-              <dt>Recommended action</dt><dd>{item.recovery_id?'Inspect the successful retry and review its output.':item.action}</dd>
+              {!item.evidence&&<><dt>Recommended action</dt><dd>{item.action}</dd></>}
             </dl>
+            <Diagnosis item={item} history={incidents}/>
             <div className="actions">
               {item.recovery_id&&<a className="primary" href={'#recovery/'+item.recovery_id}>View recovery ↗</a>}
               {!item.recovery_id&&item.status!=='resolved'&&retry&&item.workflow_status==='failed'&&item.category!=='budget'&&<button className="primary" onClick={()=>retry(item.trace_id)}>Selective retry</button>}

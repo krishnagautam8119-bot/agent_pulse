@@ -5,14 +5,44 @@ import {Badge,Empty,Panel} from './ui'
 import {download} from './Reports'
 
 type Attempt={id:string;started:string;ended:string|null;duration_ms:number|null;tokens:number|null;partial:boolean;incomplete:boolean;status:string;calls:number}
-export type RecordRow={states?:Record<string,string>;failure?:string;executed?:string[];output_complete?:boolean;comparable?:boolean;original:Attempt;failed:Attempt;retry:Attempt;baseline:Attempt|null;chain:Attempt[];agent:string;avoided:number|null;reused:Record<string,string>;work_ms:number|null;end_to_end_ms:number|null;label:string;model:string|null;tokens:number|null;partial:boolean}
+export type RecordRow={diagnosis?:{category:string;action:string}|null;states?:Record<string,string>;failure?:string;executed?:string[];output_complete?:boolean;comparable?:boolean;original:Attempt;failed:Attempt;retry:Attempt;baseline:Attempt|null;chain:Attempt[];agent:string;avoided:number|null;reused:Record<string,string>;work_ms:number|null;end_to_end_ms:number|null;label:string;model:string|null;tokens:number|null;partial:boolean}
 export type Results={complete_outputs:number;incomplete_outputs:number;comparable:number;items:RecordRow[];successes:number;completed:number}
+
+export function difference(r:RecordRow){
+  const b=r.baseline, t=r.retry
+  if(!b||!r.comparable||!r.output_complete||t.status!=='success'||b.status!=='success'||
+     b.incomplete||t.incomplete||b.duration_ms==null||t.duration_ms==null)return null
+  return {ms:b.duration_ms-t.duration_ms,
+    tokens:b.partial===false&&t.partial===false&&b.tokens!=null&&t.tokens!=null?b.tokens-t.tokens:null}
+}
+
+function Savings({row}:{row:RecordRow}){
+  const [rate,setRate]=useState('')
+  const delta=difference(row)
+  if(!delta)return null
+  const valid=rate.trim()!==''&&Number.isFinite(Number(rate))&&Number(rate)>=0&&Number(rate)<=1000000
+  const amount=valid&&delta.tokens!=null?Math.abs(delta.tokens)*Number(rate)/1e6:null
+  const cost=amount==null?'—':amount>0&&amount<0.000001?'<$0.000001':amount.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:6})
+  return <section className="retry-value" aria-label="Retry comparison">
+    <strong>{row.model?'Retry versus full run':'Simulated retry versus full run'}</strong>
+    <div className="impact-strip">
+      <div><small>Execution time</small><strong>{delta.ms===0?'Same':elapsed(Math.abs(delta.ms))+(delta.ms>0?' faster':' slower')}</strong></div>
+      <div><small>Tokens</small><strong>{delta.tokens==null?'Unknown':delta.tokens===0?'Same':number(Math.abs(delta.tokens))+(delta.tokens>0?' fewer':' more')}</strong></div>
+      <div aria-live="polite"><small>Estimated cost difference</small><strong>{cost}{amount&&delta.tokens!=null?(delta.tokens>0?' less':' more'):''}</strong></div>
+    </div>
+    {delta.tokens==null?<p>Complete token counts are required for a cost estimate.</p>:<label>Blended USD per million tokens
+      <input type="number" inputMode="decimal" min="0" max="1000000" step="any" placeholder="Enter rate" value={rate} onChange={e=>setRate(e.target.value)}/>
+    </label>}
+    {rate&&!valid&&<small role="alert">Enter a rate from 0 to 1,000,000.</small>}
+    <p>One earlier full run compared with this retry alone. Excludes prior failed attempts and waiting. The estimate applies one hypothetical rate to all tokens, including across models. Actual bills may differ.</p>
+  </section>
+}
 
 export function csv(items:RecordRow[],env:Environment){
   const rows=items.map(r=>[env,r.model,r.original.id,r.original.started,r.original.duration_ms,r.failed.id,r.failed.duration_ms,
     r.retry.id,r.retry.started,r.retry.ended,r.retry.status,r.retry.incomplete,r.retry.duration_ms,r.end_to_end_ms,r.work_ms,r.avoided,
-    Object.entries(r.reused).map(([k,v])=>k+'='+v).join(' '),r.failed.tokens,r.retry.tokens,r.tokens,r.partial,r.baseline?.id,r.baseline?.duration_ms,r.baseline?.tokens,r.output_complete,r.comparable])
-  const header='environment,model,original_id,original_start,original_ms,failed_id,failed_ms,retry_id,retry_start,retry_end,status,incomplete,retry_ms,end_to_end_ms,work_ms,calls_avoided,reused_sources,failed_tokens,retry_tokens,chain_tokens,partial_tokens,baseline_id,baseline_ms,baseline_tokens,complete_output,comparable'
+    Object.entries(r.reused).map(([k,v])=>k+'='+v).join(' '),r.failed.tokens,r.retry.tokens,r.tokens,r.partial,r.baseline?.id,r.baseline?.duration_ms,r.baseline?.tokens,r.output_complete,r.comparable,difference(r)?.ms,difference(r)?.tokens,r.diagnosis?.category])
+  const header='environment,model,original_id,original_start,original_ms,failed_id,failed_ms,retry_id,retry_start,retry_end,status,incomplete,retry_ms,end_to_end_ms,work_ms,calls_avoided,reused_sources,failed_tokens,retry_tokens,chain_tokens,partial_tokens,baseline_id,baseline_ms,baseline_tokens,complete_output,comparable,baseline_minus_retry_ms,baseline_minus_retry_tokens,failure_category'
   return [header,...rows.map(row=>row.map(v=>{
     const s=String(v??'').replaceAll('"','""')
     return '"'+(/^[\s=+@-]/.test(s)?"'":'')+s+'"'
@@ -53,8 +83,10 @@ export function Comparison({row:r}:{row:RecordRow}){
       <span>{usage(r)} tokens across attempts</span></div>
     <div className="impact-strip">{[['Original failure',r.original.duration_ms],['Selective retry',r.retry.duration_ms],['Between attempts',r.end_to_end_ms!=null&&r.work_ms!=null?Math.max(0,r.end_to_end_ms-r.work_ms):null],['End to end',r.end_to_end_ms]].map(([label,value])=><div key={label}><small>{label}</small><strong>{elapsed(value as number|null)}</strong></div>)}</div>
     <small>Between attempts includes operator waiting and scheduling.</small>
+    <Savings key={r.retry.id} row={r}/>
     <RecoveryPath row={r}/>
     {r.failure&&<p className="red">Recorded failure · {r.failure}</p>}
+    {r.diagnosis&&<p><b>Incident · {title(r.diagnosis.category)}</b> — {r.diagnosis.action}</p>}
     <p>Execution · {title(r.retry.status)}　Output · {r.output_complete==null?'Unknown':r.output_complete?'No truncation detected':'Incomplete'} · Task fulfillment unvalidated　Benchmark · {r.comparable==null?'Unknown':r.comparable?'Eligible':'Unavailable'}</p>
     {r.chain.map((a,i)=><AttemptRow key={a.id} a={a} label={!i?'Original failure':a.id===r.retry.id?'Recovery':'Failed retry'} max={max}/>)}
     {r.baseline&&r.comparable?<><AttemptRow a={r.baseline} label="Full execution" max={max}/><p>Single-run comparison · same {r.model?'task and model':'simulation label'} · {fullTime(r.baseline.started)}. Benchmark excluded from totals.</p></>:<p>No matching complete comparison available.</p>}

@@ -33,6 +33,18 @@ def recoveries(conn, env, minutes, trace_id=None):
         SELECT DISTINCT trace_id FROM telemetry WHERE environment='local'
         AND json_extract(payload,'$.metadata.stop_reason') IN ('length','max_tokens','limit')
     """)} if env == "local" else set()
+    switched = {row[0] for row in conn.execute("""
+        SELECT DISTINCT trace_id FROM telemetry WHERE environment='local'
+        AND json_extract(payload,'$.metadata.fallback_reason') IS NOT NULL
+    """)} if env == "local" else set()
+    diagnoses = {}
+    for incident in rows(conn, """
+        SELECT i.trace_id, i.category, i.action FROM incidents i
+        JOIN executions e ON e.trace_id=i.trace_id AND e.span_id=i.span_id
+        WHERE i.environment=? AND e.environment=? AND e.status='failed'
+        ORDER BY i.timestamp, i.id
+    """, (env, env)):
+        diagnoses[incident["trace_id"]] = dict(category=incident["category"], action=incident["action"])
     by_id, full = {}, {}
     result = []
     for run in attempts:
@@ -46,7 +58,7 @@ def recoveries(conn, env, minutes, trace_id=None):
         key = (run["task"] or run["label"], run["model"])
         if not run["retry_of"]:
             if (run["status"] == "success" and run["succeeded"] == len(AGENTS) == run["calls"]
-                    and run["duration_ms"] is not None and rid not in incomplete):
+                    and run["duration_ms"] is not None and rid not in incomplete and rid not in switched):
                 full.setdefault(key, []).append(run)
             continue
         if not trace_id and not cutoff <= run["created_at"] <= now.isoformat():
@@ -77,14 +89,15 @@ def recoveries(conn, env, minutes, trace_id=None):
         output_complete = (run["status"] == "success" and bool(ended) and not run["incomplete"]
                            and run["succeeded"] == run["calls"] and executed.get("reporting") == "success"
                            and not any(ref in incomplete for ref in reused.values()))
-        comparable = bool(output_complete and baseline and run["duration_ms"] is not None)
+        comparable = bool(seen.isdisjoint(switched) and output_complete and baseline and run["duration_ms"] is not None)
         def summary(attempt):
             return {k: attempt[k] for k in ("id","status","started","ended","duration_ms","tokens","partial","incomplete","calls")}
         durations = [a["duration_ms"] for a in chain]
         totals = [a["tokens"] for a in chain if a["tokens"] is not None]
         result.append(dict(label=run["label"], failure=chain[-2]["failure"],
+                           diagnosis=diagnoses.get(chain[-2]["id"]),
                            executed=list(executed), states=states,
-                           output_complete=output_complete, comparable=comparable, model=run["model"], agent=run["retry_agent"],
+                           output_complete=output_complete, comparable=comparable, model=("Per-agent models" if (run["model"] or "").startswith("{") else run["model"]), agent=run["retry_agent"],
                            original=summary(root), failed=summary(chain[-2]), retry=summary(run),
                            baseline=summary(baseline) if baseline else None,
                            chain=[summary(a) for a in chain],
